@@ -613,6 +613,9 @@
       const t = db.tasks.find((x) => x.id === el.dataset.id);
       el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; });
       $('[data-act="edit"]', el).onclick = () => taskForm(t);
+      $('[data-act="del"]', el).onclick = () => confirmDialog('Eliminar tarea', `¿Eliminar "${t.titulo}"? Esta acción no se puede deshacer.`, () => {
+        db.tasks = db.tasks.filter((x) => x !== t); save(); render(); toast('Tarea eliminada');
+      });
       $('[data-act="move"]', el).onchange = (e) => { t.estado = e.target.value; save(); render(); };
     });
     $$('.col').forEach((col) => {
@@ -635,8 +638,11 @@
       <div class="meta">${badge(pr.label, pr.cls)}${t.vence ? badge((overdue ? 'Vencida · ' : '') + fmtDate(t.vence), overdue ? 'bad' : '') : ''}</div>
       <div class="foot-row">
         <span class="muted" style="font-size:.85rem">👤 ${esc(t.responsable || 'Sin asignar')}</span>
-        <span><select class="status" data-act="move" aria-label="Mover a">${Object.entries(TASK_STATES).map(([k, v]) => `<option value="${k}" ${t.estado === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-        <button class="icon" data-act="edit" title="Editar">✎</button></span>
+        <select class="status" data-act="move" aria-label="Mover a">${Object.entries(TASK_STATES).map(([k, v]) => `<option value="${k}" ${t.estado === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      </div>
+      <div class="task-acts">
+        <button class="small" data-act="edit" title="Editar esta tarea">✎ Editar</button>
+        <button class="small danger" data-act="del" title="Eliminar esta tarea">🗑 Eliminar</button>
       </div>
     </article>`;
   }

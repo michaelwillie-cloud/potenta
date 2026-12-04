@@ -178,6 +178,8 @@ select.status { width: auto; padding: 3px 6px; font-size: .85rem; }
 .task .t { font-weight: 600; margin-bottom: 6px; }
 .task .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .8rem; color: var(--muted); }
 .task .foot-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.task-acts { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.task-acts button { flex: 1; }
 .task.overdue { border-left: 3px solid var(--bad); }
 @media (max-width: 640px) { .board { grid-template-columns: repeat(4, 82vw); } }
 
