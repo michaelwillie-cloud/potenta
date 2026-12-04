@@ -67,6 +67,7 @@ a { color: var(--primary); }
   white-space: nowrap; font-weight: 500;
 }
 .tabs a:hover { background: var(--surface-2); color: var(--text); }
+.tabs a.ext { color: var(--primary); }
 .tabs a.active { background: var(--info-bg); color: var(--primary); }
 .actions { position: relative; display: flex; gap: 6px; }
 .menu {
@@ -191,3 +192,7 @@ dialog form { padding: 20px; max-height: 85vh; overflow-y: auto; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .foot { color: var(--muted); font-size: .8rem; padding-top: 24px; padding-bottom: 32px; }
 .muted { color: var(--muted); }
+
+.promo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.promo p { margin: 4px 0 0; }
+.promo a.btn { background: var(--primary); color: var(--primary-ink); text-decoration: none; font-weight: 600; padding: 8px 14px; border-radius: 8px; white-space: nowrap; }
