@@ -256,3 +256,13 @@ table.mini th, table.mini td { padding: 8px 6px; }
 .small-btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .85rem; text-decoration: none; color: var(--primary); background: var(--surface); margin-left: 6px; }
 .small-btn:hover { background: var(--accent-soft); }
 button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Meta en el gráfico del resumen */
+.meta-bars .track { position: relative; flex: 1; width: 100%; display: flex; justify-content: center; }
+.meta-bars .track .fill { position: absolute; bottom: 0; }
+.meta-bars .tick { position: absolute; left: -3px; right: -3px; border-top: 2px dashed var(--muted); }
+.legend-meta { font-size: .8rem; display: inline-flex; align-items: center; gap: 6px; }
+.legend-meta i { display: inline-block; width: 18px; border-top: 2px dashed var(--muted); }
+.meta-bars .track .v { position: absolute; left: 0; right: 0; text-align: center; }
+.meta-bars .tick { z-index: 0; }
+.meta-bars .track .fill, .meta-bars .track .v { z-index: 1; }

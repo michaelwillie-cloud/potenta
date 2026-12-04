@@ -307,6 +307,14 @@
   window.PotentaComercial = {
     descifrar,
     cifrar,
+    datos: () => data,
+    claveGuardada: () => { try { return sessionStorage.getItem(SKEY); } catch { return null; } },
+    async desbloquear(clave) {
+      data = await descifrar(clave);
+      try { sessionStorage.setItem(SKEY, clave); } catch {}
+      return data;
+    },
+    bloquear() { data = null; try { sessionStorage.removeItem(SKEY); } catch {} },
     // Muestra de inmediato los datos recién importados en este navegador
     usar(nuevos, clave) { data = nuevos; f.anio = null; f.meses = []; try { sessionStorage.setItem(SKEY, clave); } catch {} },
   };

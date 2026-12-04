@@ -193,7 +193,7 @@
     if (act && tabBar.scrollWidth > tabBar.clientWidth) tabBar.scrollLeft = act.offsetLeft - (tabBar.clientWidth - act.offsetWidth) / 2;
     currentCsv = null;
     if (v === 'comercial' || v === 'importar') { views[v](); return; }
-    if (!db) { renderWelcome(); return; }
+    if (!db && v !== 'resumen') { renderWelcome(); return; }
     views[v]();
   }
 
@@ -213,75 +213,147 @@
     $('#w-import').onclick = () => $('#file-import').click();
   }
 
-  // ----- Resumen -----
+  // ----- Resumen (datos SAP del dashboard comercial, protegidos con contraseña) -----
+  const MES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const MES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const usd0 = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const m0 = (n) => usd0.format(Number(n) || 0);
+  const pct1 = (n) => (n == null ? '—' : `${new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 }).format(n)}%`);
+  const estadoMeta = (v) => (v == null ? '' : v >= 100 ? 'ok' : v >= 80 ? 'info' : v >= 60 ? 'warn' : 'bad');
+  let resumenAbriendo = false;
+
   function renderResumen() {
-    const now = new Date();
-    const ym = now.toISOString().slice(0, 7);
-    const active = db.orders.filter(isActive);
-    const monthOrders = active.filter((o) => (o.fecha || '').startsWith(ym));
-    const salesMonth = monthOrders.reduce((s, o) => s + orderTotal(o), 0);
-    const open = db.orders.filter((o) => ['pendiente', 'proceso', 'enviado'].includes(o.estado));
-    const receivable = active.filter((o) => o.pago !== 'pagado').reduce((s, o) => s + orderTotal(o), 0);
-    const low = db.products.filter(isLow);
-    const invValue = db.products.reduce((s, p) => s + num(p.stock) * num(p.costo), 0);
-    const pendingTasks = db.tasks.filter((t) => t.estado !== 'hecho');
-    const overdue = pendingTasks.filter((t) => t.vence && t.vence < today());
-
-    // Ventas últimos 6 meses
-    const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months.push({ key, label: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), total: active.filter((o) => (o.fecha || '').startsWith(key)).reduce((s, o) => s + orderTotal(o), 0) });
+    const PC = window.PotentaComercial;
+    const sap = PC?.datos();
+    if (sap) return renderResumenSAP(sap);
+    const guardada = PC?.claveGuardada();
+    if (guardada && !resumenAbriendo) {
+      resumenAbriendo = true;
+      $('#app').innerHTML = '<div class="page-head"><h1>Resumen</h1></div><p class="muted">Abriendo datos…</p>';
+      PC.desbloquear(guardada).catch(() => PC.bloquear()).finally(() => { resumenAbriendo = false; if (currentView() === 'resumen') render(); });
+      return;
     }
-    const max = Math.max(1, ...months.map((m) => m.total));
-    const compact = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
-
-    // Top productos
-    const sold = {};
-    for (const o of active) for (const it of o.items) sold[it.nombre] = (sold[it.nombre] || 0) + num(it.cantidad) * num(it.precio);
-    const top = Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 5);
-
-    const upcoming = [...pendingTasks].sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999')).slice(0, 6);
-
     $('#app').innerHTML = `
-      <div class="page-head"><h1>Resumen</h1><span class="muted">${esc(now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
+      <div class="page-head"><h1>Resumen</h1><span class="muted">${esc(new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
+      <form class="card lock" id="r-login">
+        <div class="lock-icon"><img src="assets/potenta-icono.svg" alt="Potenta"></div>
+        <h2>Resumen de ventas protegido</h2>
+        <p class="muted">Ventas, metas, cotizaciones y marcas salen de los datos de SAP. Ingresa la contraseña del equipo para verlos.</p>
+        <label for="r-pass">Contraseña</label>
+        <input type="password" id="r-pass" autocomplete="current-password" required>
+        <p class="form-error" id="r-err" hidden></p>
+        <button class="primary" type="submit" id="r-btn" style="width:100%;margin-top:12px">Ver resumen</button>
+      </form>
+      ${renderResumenLocal()}`;
+    $('#r-pass').focus();
+    $('#r-login').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $('#r-btn'); btn.disabled = true; btn.textContent = 'Descifrando…';
+      try { await PC.desbloquear($('#r-pass').value); if (currentView() === 'resumen') render(); }
+      catch (err) { const p = $('#r-err'); if (p) { p.textContent = err.message || 'No se pudo abrir.'; p.hidden = false; btn.disabled = false; btn.textContent = 'Ver resumen'; } }
+    };
+  }
+
+  function renderResumenSAP(d) {
+    const sum = (a, f) => a.reduce((s, r) => s + (f(r) || 0), 0);
+    const fac = d.facturas;
+    const ultFecha = fac.reduce((m, r) => (r.fecha > m ? r.fecha : m), '');
+    const anio = Number(ultFecha.slice(0, 4)), mes = Number(ultFecha.slice(5, 7));
+    const delMes = (a, y, m) => a.filter((r) => r.anio === y && r.mes === m);
+    const prev = mes === 1 ? [anio - 1, 12] : [anio, mes - 1];
+    const fMes = delMes(fac, anio, mes);
+    const ventasMes = sum(fMes, (r) => r.valor), ventasPrev = sum(delMes(fac, ...prev), (r) => r.valor);
+    const varMes = ventasPrev > 0 ? ((ventasMes - ventasPrev) / ventasPrev) * 100 : null;
+    const metaMes = sum(d.metas, (x) => x.meta);
+    const cumplMes = metaMes > 0 ? (ventasMes / metaMes) * 100 : null;
+    const fAnio = fac.filter((r) => r.anio === anio);
+    const ventasAnio = sum(fAnio, (r) => r.valor);
+    const mesesAnio = new Set(fAnio.map((r) => r.mes)).size;
+    const abiertas = d.cotizaciones.filter((r) => r.resultado === 'Abierta');
+    const cotAnio = d.cotizaciones.filter((r) => r.anio === anio);
+    const conv = cotAnio.length ? (cotAnio.filter((r) => r.resultado === 'Ganada').length / cotAnio.length) * 100 : null;
+
+    // Últimos 6 meses con su meta
+    const meses = [];
+    for (let i = 5; i >= 0; i--) {
+      const dt = new Date(anio, mes - 1 - i, 1), y = dt.getFullYear(), m = dt.getMonth() + 1;
+      meses.push({ y, m, v: sum(delMes(fac, y, m), (r) => r.valor) });
+    }
+    const max = Math.max(1, metaMes, ...meses.map((x) => x.v));
+    const compact = new Intl.NumberFormat('es-EC', { notation: 'compact', maximumFractionDigits: 1 });
+
+    // Marcas del año
+    const mm = new Map();
+    d.productos.filter((r) => r.anio === anio).forEach((r) => mm.set(r.marca, (mm.get(r.marca) || 0) + r.valor));
+    const marcas = [...mm.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const totMarcas = [...mm.values()].reduce((s, v) => s + v, 0);
+
+    // Asesores con meta, en el mes
+    const metaAs = new Map(); d.metas.forEach((x) => metaAs.set(x.asesor, (metaAs.get(x.asesor) || 0) + x.meta));
+    const asesores = [...metaAs.entries()].map(([a, me]) => { const fa = sum(fMes.filter((r) => r.asesor === a), (r) => r.valor); return { a, fa, me, p: me > 0 ? (fa / me) * 100 : null }; })
+      .sort((x, y) => y.fa - x.fa);
+
+    // Clientes del mes
+    const cm = new Map(); fMes.forEach((r) => cm.set(r.cliente, (cm.get(r.cliente) || 0) + r.valor));
+    const clientes = [...cm.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+    const nombreMes = MES_L[mes - 1];
+    $('#app').innerHTML = `
+      <div class="page-head"><h1>Resumen</h1><span class="muted">Datos SAP hasta el ${esc(new Date(ultFecha + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
       <div class="card promo">
-        <div><h2 style="margin:0">Dashboard comercial</h2><p class="muted">Facturación, metas por asesor, cotizaciones y marcas (datos de SAP). Protegido con contraseña.</p></div>
-        <a class="btn" href="#comercial">Abrir dashboard 🔒</a>
+        <div><h2 style="margin:0">Dashboard comercial</h2><p class="muted">Filtra por mes, región, empresa, proceso y asesor; cotizaciones y marcas en detalle.</p></div>
+        <a class="btn" href="#comercial">Ver dashboard completo →</a>
       </div>
       <div class="kpis">
-        <div class="card kpi"><div class="label">Ventas del mes</div><div class="value">${fmtMoney(salesMonth)}</div><div class="sub">${monthOrders.length} pedidos</div></div>
-        <div class="card kpi"><div class="label">Pedidos abiertos</div><div class="value">${open.length}</div><div class="sub">Por cobrar: ${fmtMoney(receivable)}</div></div>
-        <div class="card kpi"><div class="label">Productos con stock bajo</div><div class="value" style="color:${low.length ? 'var(--bad)' : 'inherit'}">${low.length}</div><div class="sub">Valor inventario: ${fmtMoney(invValue)}</div></div>
-        <div class="card kpi"><div class="label">Tareas pendientes</div><div class="value">${pendingTasks.length}</div><div class="sub" style="color:${overdue.length ? 'var(--bad)' : ''}">${overdue.length} vencidas</div></div>
+        <div class="card kpi"><div class="label">Ventas de ${nombreMes}</div><div class="value">${m0(ventasMes)}</div>
+          <div class="sub">${int0(fMes.length)} facturas${varMes != null ? ` · <span style="color:var(--${varMes >= 0 ? 'ok' : 'bad'})">${varMes >= 0 ? '▲' : '▼'} ${pct1(Math.abs(varMes))}</span> vs ${MES_L[prev[1] - 1]}` : ''}</div></div>
+        <div class="card kpi"><div class="label">Cumplimiento de meta (${nombreMes})</div><div class="value">${pct1(cumplMes)}</div>
+          <div class="sub">Meta mensual ${m0(metaMes)} · ${ventasMes >= metaMes ? `superada por ${m0(ventasMes - metaMes)}` : `faltan ${m0(metaMes - ventasMes)}`}</div></div>
+        <div class="card kpi"><div class="label">Ventas ${anio}</div><div class="value">${m0(ventasAnio)}</div>
+          <div class="sub">${pct1(metaMes ? (ventasAnio / (metaMes * mesesAnio)) * 100 : null)} de la meta de ${mesesAnio} meses</div></div>
+        <div class="card kpi"><div class="label">Cotizaciones abiertas</div><div class="value">${int0(abiertas.length)}</div>
+          <div class="sub">${m0(sum(abiertas, (r) => r.valor))} por cerrar · conversión ${anio} ${pct1(conv)}</div></div>
       </div>
       <div class="grid-2">
         <div class="card">
-          <h2>Ventas últimos 6 meses</h2>
-          <div class="bars">${months.map((m) => `
-            <div class="bar" title="${esc(m.label)}: ${fmtMoney(m.total)}">
-              <span class="v">${m.total ? compact.format(m.total) : ''}</span>
-              <div class="fill" style="height:${(m.total / max) * 100}%"></div>
-              <span class="x">${esc(m.label)}</span>
+          <div class="card-head"><h2>Ventas últimos 6 meses</h2>${metaMes ? `<span class="muted legend-meta"><i></i> Meta mensual ${m0(metaMes)}</span>` : ''}</div>
+          <div class="bars tall meta-bars">
+            ${meses.map((x) => `
+            <div class="bar" title="${MES_L[x.m - 1]} ${x.y}: ${m0(x.v)}${metaMes ? ` (${pct1((x.v / metaMes) * 100)} de la meta)` : ''}">
+              <div class="track"><div class="fill" style="height:${(x.v / max) * 100}%"></div><span class="v" style="bottom:calc(${(x.v / max) * 100}% + 3px)">${x.v ? compact.format(x.v) : ''}</span>${metaMes ? `<div class="tick" style="bottom:${(metaMes / max) * 100}%"></div>` : ''}</div>
+              <span class="x">${MES_C[x.m - 1]}</span>
             </div>`).join('')}
           </div>
         </div>
         <div class="card">
-          <h2>Productos más vendidos</h2>
-          ${top.length ? `<ul class="list">${top.map(([n, v]) => `<li><span>${esc(n)}</span><b>${fmtMoney(v)}</b></li>`).join('')}</ul>` : '<p class="muted">Aún no hay ventas.</p>'}
+          <h2>Marcas más vendidas ${anio}</h2>
+          ${marcas.length ? `<ul class="list">${marcas.map(([n, v]) => `<li><span>${esc(n)} <span class="muted">${pct1(totMarcas ? (v / totMarcas) * 100 : null)}</span></span><b>${m0(v)}</b></li>`).join('')}</ul>` : '<p class="muted">Sin ventas por marca.</p>'}
         </div>
       </div>
       <div class="grid-2">
         <div class="card">
-          <h2>Reponer inventario</h2>
-          ${low.length ? `<ul class="list">${low.map((p) => `<li><span>${esc(p.nombre)} <span class="muted">${esc(p.sku || '')}</span></span><span>${badge(`${fmtNum(p.stock)} / mín. ${fmtNum(p.minimo)}`, num(p.stock) <= 0 ? 'bad' : 'warn')}</span></li>`).join('')}</ul>` : '<p class="muted">Todo el inventario está sobre el mínimo.</p>'}
+          <h2>Asesores en ${nombreMes} frente a su meta</h2>
+          <ul class="list">${asesores.map((x) => `<li><span>${esc(x.a)} <span class="muted">${m0(x.fa)} de ${m0(x.me)}</span></span>${badge(pct1(x.p), estadoMeta(x.p))}</li>`).join('')}</ul>
         </div>
         <div class="card">
-          <h2>Próximas tareas</h2>
-          ${upcoming.length ? `<ul class="list">${upcoming.map((t) => `<li><span>${esc(t.titulo)} <span class="muted">· ${esc(t.responsable || 'Sin asignar')}</span></span><span>${badge(fmtDate(t.vence), t.vence && t.vence < today() ? 'bad' : '')}</span></li>`).join('')}</ul>` : '<p class="muted">No hay tareas pendientes.</p>'}
+          <h2>Principales clientes de ${nombreMes}</h2>
+          ${clientes.length ? `<ul class="list">${clientes.map(([c, v]) => `<li><span>${esc(c)}</span><b>${m0(v)}</b></li>`).join('')}</ul>` : '<p class="muted">Sin facturas este mes.</p>'}
         </div>
-      </div>`;
+      </div>
+      ${renderResumenLocal()}`;
+  }
+  const int0 = (n) => new Intl.NumberFormat('es-EC').format(Math.round(Number(n) || 0));
+
+  // Inventario y tareas propios (solo si se cargaron en este navegador)
+  function renderResumenLocal() {
+    const L = db || empty();
+    const low = L.products.filter(isLow);
+    const pend = L.tasks.filter((t) => t.estado !== 'hecho').sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999')).slice(0, 6);
+    if (!low.length && !pend.length) return '';
+    return `<div class="grid-2">
+      ${low.length ? `<div class="card"><h2>Reponer inventario</h2><ul class="list">${low.map((p) => `<li><span>${esc(p.nombre)} <span class="muted">${esc(p.sku || '')}</span></span><span>${badge(`${fmtNum(p.stock)} / mín. ${fmtNum(p.minimo)}`, num(p.stock) <= 0 ? 'bad' : 'warn')}</span></li>`).join('')}</ul></div>` : ''}
+      ${pend.length ? `<div class="card"><h2>Próximas tareas</h2><ul class="list">${pend.map((t) => `<li><span>${esc(t.titulo)} <span class="muted">· ${esc(t.responsable || 'Sin asignar')}</span></span><span>${badge(fmtDate(t.vence), t.vence && t.vence < today() ? 'bad' : '')}</span></li>`).join('')}</ul></div>` : ''}
+    </div>`;
   }
 
   // ----- Pedidos -----
