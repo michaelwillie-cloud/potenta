@@ -858,10 +858,10 @@
   window.PotentaAuth.restaurar().finally(render);
   let ultimoRefresco = Date.now();
   async function refrescar() {
-    if (document.hidden || publicandoTareas || dlg.open || Date.now() - ultimoRefresco < 60000) return;
+    if (document.hidden || publicandoTareas || dlg.open || Date.now() - ultimoRefresco < 20000) return;
     ultimoRefresco = Date.now();
     if (await window.PotentaAuth.refrescar()) render();
   }
   document.addEventListener('visibilitychange', refrescar);
-  setInterval(refrescar, 5 * 60000);
+  setInterval(refrescar, 40000); // revisa novedades cada 40 s: los cambios llegan en menos de un minuto
 })();

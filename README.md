@@ -33,7 +33,8 @@ sus roles van dentro de la parte cifrada; afuera solo hay un identificador (hash
 Las tareas viajan cifradas dentro de `comercial.enc.json`. Solo el administrador las crea, edita, mueve o elimina
 (cada cambio se publica con su token). Cada asesor recibe solo las suyas. Cuando alguien entra y tiene tareas
 asignadas que no ha visto, aparece un aviso en Resumen y un contador rojo en la pestaña Tareas. La app revisa si
-hay novedades al volver a la pestaña y cada 5 minutos.
+hay novedades al volver a la pestaña y cada 40 segundos, leyendo el archivo directo de la API de GitHub
+(si GitHub limita las consultas, usa la copia de GitHub Pages, que puede tardar unos minutos más).
 
 Los cambios (usuarios o datos) se publican en GitHub con un token *fine-grained* del administrador con permiso
 **Contents: Read and write** solo sobre este repositorio. El token se guarda únicamente en su navegador.

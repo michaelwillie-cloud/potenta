@@ -63,6 +63,8 @@
   const filas = ({ cols, rows }) => rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]])));
   const columnar = (rows, cols) => ({ cols, rows: rows.map((r) => cols.map((c) => r[c] ?? null)) });
 
+  const token = () => { try { return localStorage.getItem(TKEY) || ''; } catch { return ''; } };
+
   // ---------- Estado de la sesión ----------
   let archivo = null;   // comercial.enc.json tal como está publicado
   let raw = null;       // llave de datos (solo en memoria)
@@ -72,7 +74,29 @@
   let porciones = {};   // {pid: {usuario, llave}} llaves de las porciones de asesores (solo en la parte general)
   let sesion = null;    // {usuario, rol, asesor?}
 
+  // Lee el archivo directo de GitHub (al instante tras publicar) y, si GitHub limita las consultas
+  // o no responde, usa la copia de GitHub Pages (que puede tardar hasta ~10 minutos en actualizarse).
+  // Se pregunta con ETag (If-None-Match): si no hubo cambios, GitHub responde 304, que no cuenta
+  // contra su límite de consultas.
+  let apiPausadaHasta = 0, ultimaApi = null; // {etag, j}
   async function bajarArchivo() {
+    if (Date.now() > apiPausadaHasta) {
+      try {
+        const t = token();
+        const res = await fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}/contents/${ARCHIVO}?ref=${REPO.branch}`, {
+          cache: 'no-store',
+          headers: { Accept: 'application/vnd.github.raw+json', ...(ultimaApi ? { 'If-None-Match': ultimaApi.etag } : {}),
+            ...(t && sesion?.rol === 'admin' ? { Authorization: `Bearer ${t}` } : {}) },
+        });
+        if (res.status === 304 && ultimaApi) return ultimaApi.j; // sin cambios
+        if (res.ok) {
+          const j = await res.json();
+          const etag = res.headers.get('ETag');
+          ultimaApi = etag ? { etag, j } : null;
+          if (j.v === 2) return j;
+        } else if ([401, 403, 429].includes(res.status)) apiPausadaHasta = Date.now() + 10 * 60000;
+      } catch { apiPausadaHasta = Date.now() + 2 * 60000; }
+    }
     const res = await fetch(`${ARCHIVO}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error('No se encontró el archivo de datos.');
     const j = await res.json();
@@ -258,7 +282,7 @@
     // Nombres de asesores de SAP (para vincular usuarios con rol Asesor)
     asesoresSAP: () => [...new Set([...(datos?.metas || []), ...(datos?.facturas || [])].map((r) => r.asesor))]
       .filter((a) => a && a !== '(Sin propietario)').sort((a, b) => a.localeCompare(b, 'es')),
-    token: () => { try { return localStorage.getItem(TKEY) || ''; } catch { return ''; } },
+    token,
     olvidarToken: () => { try { localStorage.removeItem(TKEY); } catch {} },
     repo: REPO,
   };
