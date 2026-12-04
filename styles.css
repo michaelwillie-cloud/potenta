@@ -286,3 +286,43 @@ body.sin-sesion #app { flex: 1; display: flex; align-items: center; justify-cont
 .firma b { color: var(--text); font-weight: 600; }
 .menu-user { padding: 8px 10px 4px; font-size: .85rem; color: var(--muted); font-weight: 600; }
 .menu [hidden] { display: none; }
+
+/* ---------- PDF / impresión del dashboard comercial ---------- */
+.print-head, .print-filtros { display: none; }
+@page { size: A4 portrait; margin: 12mm 11mm 14mm;
+  @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 9px Barlow, sans-serif; color: #6b6b6b; }
+  @bottom-left { content: "Potenta · Informe comercial"; font: 9px Barlow, sans-serif; color: #6b6b6b; } }
+@media print {
+  html { font-size: 11px; }
+  body { background: #fff !important; color: #1b1b1b; -webkit-print-color-adjust: exact; print-color-adjust: exact; display: block !important; }
+  .topbar, .tabs, #foot-info, #toast, dialog, .menu, .no-print, .filtros, #c-pdf, .small-btn, select, button { display: none !important; }
+  #app { max-width: none; padding: 0; margin: 0; }
+  .print-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 3px solid var(--brand); margin-bottom: 10px; }
+  .print-head .ph-name { font: 700 20px/1 "Barlow Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; }
+  .print-head .ph-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .print-head .ph-meta { margin-left: auto; text-align: right; color: var(--muted); font-size: 10px; line-height: 1.4; }
+  .print-filtros { display: block; margin: 0 0 10px; font-size: 10px; color: var(--muted); }
+  .print-filtros b { color: #1b1b1b; }
+  .page-head { margin: 0 0 6px; }
+  .page-head h1 { font-size: 18px; }
+  .card { box-shadow: none !important; padding: 10px 12px; border-radius: 6px; }
+  .card[style*="margin-bottom"] { margin-bottom: 10px !important; }
+  .kpis { grid-template-columns: repeat(4, 1fr) !important; gap: 8px; margin-bottom: 10px; }
+  .grid-2 { grid-template-columns: 1fr 1fr !important; gap: 8px; margin-bottom: 10px; }
+  .card.kpi, .kpi.tile, .grid-2 > .card:has(table.mini), .card:has(> .bars), .lead { break-inside: avoid; }
+  .card h2, .card-head { break-after: avoid; }
+  .card-head { margin-bottom: 4px; }
+  .lead { margin: 0 0 10px; }
+  .table-wrap, .table-wrap.scroll, .print-full { max-height: none !important; overflow: visible !important; }
+  table { font-size: 10px; }
+  th, td { padding: 3px 6px !important; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  .pbar { min-width: 90px; }
+  .bars.tall { height: 150px; }
+  /* Marcas y clientes: uno debajo del otro para que la tabla larga pueda continuar en otra página */
+  .grid-2:has(.print-full) { display: block; }
+  .grid-2:has(.print-full) > .card { margin-bottom: 10px; }
+  .list li { padding: 3px 0; font-size: 10px; }
+  .firma { display: block; padding: 12px 0 0; font-size: 9px; }
+}

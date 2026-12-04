@@ -108,10 +108,17 @@
     const grupoCard = (titulo, rows) => `<div class="card"><h2>${titulo}</h2><table class="mini"><thead><tr><th class="nosort"></th><th class="nosort num">Facturado</th><th class="nosort num">Meta</th><th class="nosort num">Cumpl.</th></tr></thead><tbody>${
       rows.map((r) => `<tr><td><b>${esc(r.g)}</b></td><td class="num">${money(r.fa)}</td><td class="num muted">${r.me ? money(r.me) : '—'}</td><td class="num">${r.p == null ? '—' : `<span class="badge ${estado(r.p)[1]}">${pct(r.p)}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
 
+    const corte = new Date(data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '') + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' });
     root.innerHTML = `
-      <div class="page-head"><h1>Dashboard comercial</h1>
-        <span class="muted" style="font-size:.85rem">Datos SAP hasta el ${esc(new Date(data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '') + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))} ${window.PotentaAuth.esAdmin() ? '<a class="small-btn" href="#importar" title="Subir un Excel nuevo de SAP">⬆ Actualizar desde Excel</a>' : ''}</span>
+      <div class="print-head">
+        <img src="assets/potenta-icono.svg" alt="" width="34" height="37">
+        <div><div class="ph-name">POTENTA</div><div class="ph-sub">Informe comercial</div></div>
+        <div class="ph-meta">Generado el ${esc(new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))}<br>Datos SAP hasta el ${esc(corte)}</div>
       </div>
+      <div class="page-head"><h1>Dashboard comercial</h1>
+        <span class="muted head-actions" style="font-size:.85rem"><span class="no-print">Datos SAP hasta el ${esc(corte)}</span> <button class="small-btn" id="c-pdf" title="Descargar este informe en PDF con los filtros actuales">⬇ Descargar PDF</button>${window.PotentaAuth.esAdmin() ? '<a class="small-btn" href="#importar" title="Subir un Excel nuevo de SAP">⬆ Actualizar desde Excel</a>' : ''}</span>
+      </div>
+      <p class="print-filtros"><b>Periodo:</b> ${esc(periodoTxt)} · <b>Región:</b> ${esc(f.region)} · <b>Empresa:</b> ${esc(f.empresa === 'Ambas' ? 'ST e IP' : f.empresa)} · <b>Proceso:</b> ${esc(f.proceso)} · <b>Asesor:</b> ${esc(f.asesor || 'Todos')}</p>
 
       <div class="card filtros">
         <div class="frow"><span class="flabel">Meses</span><div class="chips">
@@ -188,7 +195,7 @@
           <div class="card-head"><h2>Ventas por marca</h2>
             <select id="c-mvista" style="width:auto"><option value="valor" ${f.marcaVista === 'valor' ? 'selected' : ''}>Por valor</option><option value="unidades" ${f.marcaVista === 'unidades' ? 'selected' : ''}>Por unidades</option></select></div>
           <p class="muted" style="margin-top:0;font-size:.85rem">${int(marcas.length)} marcas · ${money(totLin)} sin IVA · ${int(sum(marcas, (m) => m.u))} unidades</p>
-          <div class="table-wrap flat scroll"><table>
+          <div class="table-wrap flat scroll print-full"><table>
             <thead><tr><th class="nosort">Marca</th><th class="nosort num">Unidades</th><th class="nosort num">Valor sin IVA</th><th class="nosort num">Part.</th></tr></thead>
             <tbody>${marcas.map((m) => `<tr><td><b>${esc(m.marca)}</b></td><td class="num">${int(m.u)}</td><td class="num">${money(m.v)}</td><td class="num muted">${pct(totLin ? (m.v / totLin) * 100 : null)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sin ventas.</td></tr>'}</tbody>
           </table></div>
@@ -215,7 +222,24 @@
     $('#c-asesor', root).onchange = (e) => { f.asesor = e.target.value; rerender(); };
     $('#c-orden', root).onchange = (e) => { f.orden = e.target.value; rerender(); };
     $('#c-mvista', root).onchange = (e) => { f.marcaVista = e.target.value; rerender(); };
+    $('#c-pdf', root).onclick = descargarPDF;
     $('#c-reset', root).onclick = () => { Object.assign(f, { meses: [], region: 'Todas', empresa: 'Ambas', proceso: 'Todos', asesor: '' }); rerender(); };
+  }
+
+  // PDF: usa la impresión del navegador ("Guardar como PDF") con una hoja de estilos para papel.
+  // Se fuerza el tema claro y se pone un nombre de archivo con el periodo.
+  function descargarPDF() {
+    const html = document.documentElement, tema = html.getAttribute('data-theme'), titulo = document.title;
+    const per = (document.querySelector('.print-filtros') || {}).textContent || '';
+    html.setAttribute('data-theme', 'light');
+    document.title = `Informe comercial Potenta - ${per.replace(/^Periodo:\s*/, '').split(' · ')[0]}`.replace(/[\\/:*?"<>|]/g, '-');
+    const fin = () => {
+      if (tema == null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', tema);
+      document.title = titulo;
+      window.removeEventListener('afterprint', fin);
+    };
+    window.addEventListener('afterprint', fin);
+    setTimeout(() => window.print(), 50);
   }
 
   window.renderComercial = (root) => render(root);
