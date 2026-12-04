@@ -57,7 +57,9 @@
     const ms = mesesEf();
     const base = data.facturas.filter((r) => r.anio === f.anio && pasa(r));
     const periodo = base.filter((r) => ms.includes(r.mes));
-    const metas = metasFiltradas();
+    // La meta es mensual: se multiplica por la cantidad de meses del periodo
+    const nM = ms.length;
+    const metas = metasFiltradas().map((x) => ({ ...x, meta: x.meta * nM }));
     const facturado = sum(periodo, (r) => r.valor);
     const meta = sum(metas, (x) => x.meta);
     const cumpl = meta > 0 ? (facturado / meta) * 100 : null;
@@ -93,7 +95,7 @@
     const costa = data.facturas.filter((r) => eq.has(r.asesor) && r.anio === f.anio && ms.includes(r.mes) && (f.empresa === 'Ambas' || r.empresa === f.empresa));
     const procAs = data.procesos.map((r) => {
       const fa = sum(costa.filter((x) => x.asesor === r.asesor), (x) => x.valor);
-      const me = sum(data.metas.filter((x) => x.asesor === r.asesor && (f.empresa === 'Ambas' || x.empresa === f.empresa)), (x) => x.meta);
+      const me = sum(data.metas.filter((x) => x.asesor === r.asesor && (f.empresa === 'Ambas' || x.empresa === f.empresa)), (x) => x.meta) * nM;
       return { ...r, fa, me, p: me > 0 ? (fa / me) * 100 : null };
     });
     const porProc = PROCS.map((pr) => { const a = procAs.filter((r) => r.proceso === pr); const fa = sum(a, (r) => r.fa), me = sum(a, (r) => r.me); return { pr, fa, me, p: me > 0 ? (fa / me) * 100 : null, a }; });
@@ -144,7 +146,7 @@
       </div>
 
       <p class="lead">${meta > 0
-        ? `<b>${esc(periodoTxt)}</b>: se facturaron <b>${money(facturado)}</b>, el <b>${pct(cumpl)}</b> de la meta de <b>${money(meta)}</b>. <span class="badge ${estCls}">${estTxt}</span>`
+        ? `<b>${esc(periodoTxt)}</b>: se facturaron <b>${money(facturado)}</b>, el <b>${pct(cumpl)}</b> de la meta de <b>${money(meta)}</b>${nM > 1 ? ` (${nM} meses × ${money(meta / nM)})` : ''}. <span class="badge ${estCls}">${estTxt}</span>`
         : `<b>${esc(periodoTxt)}</b>: se facturaron <b>${money(facturado)}</b>. Con estos filtros no hay meta cargada.`}</p>
 
       <div class="kpis">
@@ -171,7 +173,7 @@
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><h2>Asesores frente a su meta</h2>
           <select id="c-orden" style="width:auto"><option value="facturado" ${f.orden === 'facturado' ? 'selected' : ''}>Ordenar por facturado</option><option value="pct" ${f.orden === 'pct' ? 'selected' : ''}>Ordenar por cumplimiento</option><option value="nombre" ${f.orden === 'nombre' ? 'selected' : ''}>Ordenar por nombre</option></select></div>
-        <p class="muted" style="margin-top:0;font-size:.85rem">La barra clara es la meta; el relleno, lo facturado en los meses elegidos. La meta es la del recuadro de metas, sin multiplicar por meses.</p>
+        <p class="muted" style="margin-top:0;font-size:.85rem">La barra clara es la meta; el relleno, lo facturado en los meses elegidos. La meta es mensual y se multiplica por los meses elegidos (${nM} ${nM === 1 ? 'mes' : 'meses'}).</p>
         <div class="table-wrap flat"><table>
           <thead><tr><th class="nosort">Asesor</th><th class="nosort">Región</th><th class="nosort" style="min-width:160px"></th><th class="nosort num">Facturado</th><th class="nosort num">Meta</th><th class="nosort num">Cumpl.</th><th class="nosort">Estado</th></tr></thead>
           <tbody>${asesores.map((a) => { const [t, c] = estado(a.p); return `<tr><td><b>${esc(a.asesor)}</b></td><td class="muted">${esc(a.region)}</td><td>${barra(a.fa, a.me, maxAs)}</td><td class="num">${money(a.fa)}</td><td class="num muted">${a.me ? money(a.me) : '—'}</td><td class="num">${pct(a.p)}</td><td><span class="badge ${c}">${t}</span></td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Sin datos con estos filtros.</td></tr>'}</tbody>
