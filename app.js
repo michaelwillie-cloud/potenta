@@ -182,17 +182,21 @@
   }
 
   // ---------- Vistas ----------
-  const views = { resumen: renderResumen, pedidos: renderPedidos, inventario: renderInventario, tareas: renderTareas, comercial: () => window.renderComercial($('#app')), importar: () => window.renderImportar($('#app')) };
+  const views = { resumen: renderResumen, pedidos: renderPedidos, inventario: renderInventario, tareas: renderTareas, comercial: () => window.renderComercial($('#app')), importar: () => window.renderImportar($('#app')), usuarios: () => window.renderUsuarios($('#app')) };
   function currentView() { const v = location.hash.slice(1); return views[v] ? v : 'resumen'; }
 
   function render() {
+    const A = window.PotentaAuth;
+    document.body.classList.toggle('sin-sesion', !A.sesion());
+    if (!A.sesion()) { window.renderLogin($('#app'), () => { location.hash = '#resumen'; render(); }); return; }
+    actualizarMenuSesion();
     const v = currentView();
     $$('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
     // En pantallas angostas, desplaza la barra de pestañas para que la activa quede visible
     const act = $('#tabs a.active'), tabBar = $('#tabs');
     if (act && tabBar.scrollWidth > tabBar.clientWidth) tabBar.scrollLeft = act.offsetLeft - (tabBar.clientWidth - act.offsetWidth) / 2;
     currentCsv = null;
-    if (v === 'comercial' || v === 'importar') { views[v](); return; }
+    if (['comercial', 'importar', 'usuarios'].includes(v)) { views[v](); return; }
     if (!db && v !== 'resumen') { renderWelcome(); return; }
     views[v]();
   }
@@ -220,38 +224,10 @@
   const m0 = (n) => usd0.format(Number(n) || 0);
   const pct1 = (n) => (n == null ? '—' : `${new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 }).format(n)}%`);
   const estadoMeta = (v) => (v == null ? '' : v >= 100 ? 'ok' : v >= 80 ? 'info' : v >= 60 ? 'warn' : 'bad');
-  let resumenAbriendo = false;
-
   function renderResumen() {
-    const PC = window.PotentaComercial;
-    const sap = PC?.datos();
+    const sap = window.PotentaAuth.datos();
     if (sap) return renderResumenSAP(sap);
-    const guardada = PC?.claveGuardada();
-    if (guardada && !resumenAbriendo) {
-      resumenAbriendo = true;
-      $('#app').innerHTML = '<div class="page-head"><h1>Resumen</h1></div><p class="muted">Abriendo datos…</p>';
-      PC.desbloquear(guardada).catch(() => PC.bloquear()).finally(() => { resumenAbriendo = false; if (currentView() === 'resumen') render(); });
-      return;
-    }
-    $('#app').innerHTML = `
-      <div class="page-head"><h1>Resumen</h1><span class="muted">${esc(new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
-      <form class="card lock" id="r-login">
-        <div class="lock-icon"><img src="assets/potenta-icono.svg" alt="Potenta"></div>
-        <h2>Resumen de ventas protegido</h2>
-        <p class="muted">Ventas, metas, cotizaciones y marcas salen de los datos de SAP. Ingresa la contraseña del equipo para verlos.</p>
-        <label for="r-pass">Contraseña</label>
-        <input type="password" id="r-pass" autocomplete="current-password" required>
-        <p class="form-error" id="r-err" hidden></p>
-        <button class="primary" type="submit" id="r-btn" style="width:100%;margin-top:12px">Ver resumen</button>
-      </form>
-      ${renderResumenLocal()}`;
-    $('#r-pass').focus();
-    $('#r-login').onsubmit = async (e) => {
-      e.preventDefault();
-      const btn = $('#r-btn'); btn.disabled = true; btn.textContent = 'Descifrando…';
-      try { await PC.desbloquear($('#r-pass').value); if (currentView() === 'resumen') render(); }
-      catch (err) { const p = $('#r-err'); if (p) { p.textContent = err.message || 'No se pudo abrir.'; p.hidden = false; btn.disabled = false; btn.textContent = 'Ver resumen'; } }
-    };
+    $('#app').innerHTML = `<div class="page-head"><h1>Resumen</h1></div>${renderResumenLocal()}`;
   }
 
   function renderResumenSAP(d) {
@@ -705,6 +681,10 @@
       toast('Respaldo descargado');
     } else if (act === 'import') {
       $('#file-import').click();
+    } else if (act === 'usuarios') {
+      location.hash = '#usuarios';
+    } else if (act === 'salir') {
+      window.PotentaAuth.salir(); location.hash = ''; render(); toast('Sesión cerrada');
     } else if (act === 'excel-comercial') {
       location.hash = '#importar';
     } else if (act === 'csv') {
@@ -788,6 +768,15 @@
     return d;
   }
 
+  // Menú de sesión: usuario actual y opciones de administrador
+  function actualizarMenuSesion() {
+    const A = window.PotentaAuth, s = A.sesion();
+    $('#menu-usuario').textContent = s ? `${s.usuario} · ${s.rol === 'admin' ? 'Administrador' : 'Lector'}` : '';
+    $$('#menu [data-admin]').forEach((el) => { el.hidden = !A.esAdmin(); });
+  }
+
+  window.openDialog = openDialog;
   window.addEventListener('hashchange', render);
-  render();
+  $('#app').innerHTML = '<p class="muted" style="margin-top:32px">Cargando…</p>';
+  window.PotentaAuth.restaurar().finally(render);
 })();

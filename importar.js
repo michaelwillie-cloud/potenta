@@ -9,8 +9,7 @@
   const int = (n) => new Intl.NumberFormat('es-EC').format(Math.round(Number(n) || 0));
   const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-  const REPO_DEF = { owner: 'michaelwillie-cloud', repo: 'potenta', branch: 'main', path: 'comercial.enc.json' };
-  const TKEY = 'potenta-gh-token';
+  const A = () => window.PotentaAuth;
 
   // ---------- Reglas de limpieza (las mismas del dashboard original) ----------
   const COSTA = ['Cristina Tigrero', 'Ivette Osorio', 'Kleyner Flores', 'Ma. Danila Pinargote', 'Ricardo Carranza', 'Steven Tigrero', 'Andre Fonseca', 'Andrea Sanchez'];
@@ -275,30 +274,17 @@
     return { avisos, errores };
   }
 
-  // ---------- GitHub ----------
-  async function gh(token, method, url, body) {
-    const res = await fetch(`https://api.github.com${url}`, {
-      method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const m = res.status === 401 ? 'El token no es válido o expiró.' : res.status === 403 || res.status === 404 ? 'El token no tiene permiso de escritura ("Contents: Read and write") sobre el repositorio.' : j.message || `Error ${res.status}`;
-      throw new Error(m);
-    }
-    return j;
-  }
-  async function publicar(token, contenido, resumen) {
-    const { owner, repo, branch, path } = REPO_DEF;
-    const u = `/repos/${owner}/${repo}/contents/${path}`;
-    const { sha } = await gh(token, 'GET', `${u}?ref=${branch}`);
-    const b64 = btoa(contenido); // el contenido es JSON ASCII
-    return gh(token, 'PUT', u, { message: `Actualiza datos comerciales desde Excel (${resumen})`, content: b64, sha, branch });
-  }
-
   // ---------- Vista ----------
   function render(root) {
-    if (!st.actual) return renderClave(root);
+    if (!A().esAdmin()) {
+      root.innerHTML = '<div class="page-head"><h1>Actualizar datos comerciales</h1></div><p class="muted">Solo un administrador puede actualizar los datos.</p>';
+      return;
+    }
+    if (st.actual !== A().datos()) { // primera vez o datos nuevos: toma metas y procesos vigentes
+      st.actual = A().datos();
+      st.metas = st.actual.metas.map((m) => ({ ...m }));
+      st.procesos = st.actual.procesos;
+    }
     const todas = hojas();
     const seccion = (clave) => {
       const def = DEFS[clave], s = st.sel[clave] || {};
@@ -325,7 +311,7 @@
       <td><input data-m="meta" type="number" min="0" step="0.01" value="${esc(m.meta)}" style="text-align:right"></td>
       <td><button class="icon" data-delmeta="${i}" title="Quitar">✕</button></td></tr>`).join('');
     const totalMeta = st.metas.reduce((s, m) => s + (Number(m.meta) || 0), 0);
-    let token = ''; try { token = localStorage.getItem(TKEY) || ''; } catch {}
+    const token = A().token();
 
     root.innerHTML = `
       <div class="page-head"><h1>Actualizar datos comerciales</h1><a href="#comercial" class="muted">← Volver al dashboard</a></div>
@@ -358,13 +344,12 @@
           <ol class="muted" style="font-size:.9rem;line-height:1.6">
             <li>Entra a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained tokens → Generate new token</a>.</li>
             <li>Nombre: "Potenta datos". Vencimiento: el que prefieras (p. ej. 1 año).</li>
-            <li>Repository access: <b>Only select repositories</b> → <b>${REPO_DEF.owner}/${REPO_DEF.repo}</b>.</li>
+            <li>Repository access: <b>Only select repositories</b> → <b>${A().repo.owner}/${A().repo.repo}</b>.</li>
             <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
             <li>Genera el token, cópialo y pégalo arriba. Úsalo solo en tu equipo.</li>
           </ol></details>
         <div class="toolbar" style="margin-top:14px">
           <button class="primary" id="imp-publicar">Publicar en GitHub</button>
-          <button id="imp-descargar">Solo descargar archivo cifrado</button>
           ${token ? '<button class="ghost small" id="imp-olvidar">Olvidar token</button>' : ''}
         </div>
         <p id="imp-msg" class="${st.msg.startsWith('✔') ? 'ok-msg' : 'form-error'}" ${st.msg ? '' : 'hidden'}>${esc(st.msg)}</p>
@@ -391,8 +376,8 @@
         <tr><td><b>Metas</b></td><td><span class="badge info">Editadas aquí</span></td><td class="num">${int(r.metas.length)}</td><td class="num">${money(r.metas.reduce((s, x) => s + x.meta, 0))}/mes</td><td>—</td></tr>
       </tbody></table></div>` : ''}
       ${avisos.map((a) => `<p class="muted" style="margin:6px 0 0;font-size:.9rem">⚠ ${esc(a)}</p>`).join('')}`;
-    const btn = $('#imp-publicar', root), dl = $('#imp-descargar', root);
-    if (btn) btn.disabled = !r; if (dl) dl.disabled = !r;
+    const btn = $('#imp-publicar', root);
+    if (btn) btn.disabled = !r;
   }
 
   function bind(root) {
@@ -447,64 +432,24 @@
     $('#imp-addmeta', root).onclick = () => { st.metas.push({ asesor: '', region: 'Costa', empresa: 'ST', tipo: 'Global', meta: 0 }); rerender(); };
 
     const mensaje = (t) => { st.msg = t; const p = $('#imp-msg', root); p.textContent = t; p.hidden = !t; p.className = t.startsWith('✔') ? 'ok-msg' : 'form-error'; };
-    const preparar = async () => {
-      procesar();
-      if (!st.resultado) throw new Error('Corrige los errores marcados antes de continuar.');
-      return window.PotentaComercial.cifrar(st.clave, st.resultado);
-    };
-    $('#imp-descargar', root).onclick = async () => {
-      try {
-        const contenido = await preparar();
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: 'application/json' })); a.download = 'comercial.enc.json';
-        document.body.appendChild(a); a.click(); a.remove();
-        mensaje('✔ Archivo cifrado descargado. Súbelo al repositorio reemplazando comercial.enc.json.');
-      } catch (e) { mensaje(e.message); }
-    };
     $('#imp-publicar', root).onclick = async (ev) => {
       const btn = ev.currentTarget, token = $('#imp-token', root).value.trim();
       if (!token) return mensaje('Pega el token de GitHub para publicar.');
       btn.disabled = true; btn.textContent = 'Publicando…';
       try {
-        const contenido = await preparar();
+        procesar();
         const r = st.resultado;
+        if (!r) throw new Error('Corrige los errores marcados antes de continuar.');
         const resumen = `${int(r.facturas.length)} facturas, ${int(r.cotizaciones.length)} cotizaciones, ${int(r.productos.length)} líneas`;
-        await publicar(token, contenido, resumen);
-        try { localStorage.setItem(TKEY, token); } catch {}
-        window.PotentaComercial.usar({ generado: new Date().toISOString(), facturas: r.facturas, productos: r.productos, cotizaciones: r.cotizaciones, metas: r.metas, procesos: r.procesos }, st.clave);
-        st.actual = { ...st.actual, ...r };
+        await A().publicar({ datos: { facturas: r.facturas, productos: r.productos, cotizaciones: r.cotizaciones, metas: r.metas, procesos: r.procesos } },
+          `Actualiza datos comerciales desde Excel (${resumen})`, token);
+        st.actual = A().datos();
         mensaje(`✔ Publicado (${resumen}). El equipo lo verá en el enlace en 1 a 10 minutos, cuando GitHub termine de actualizar la página.`);
         btn.textContent = 'Publicado ✔';
       } catch (e) { mensaje(`No se pudo publicar: ${e.message}`); btn.disabled = false; btn.textContent = 'Publicar en GitHub'; }
     };
     const olvidar = $('#imp-olvidar', root);
-    if (olvidar) olvidar.onclick = () => { try { localStorage.removeItem(TKEY); } catch {} rerender(); };
-  }
-
-  function renderClave(root, msg = '') {
-    root.innerHTML = `
-      <div class="page-head"><h1>Actualizar datos comerciales</h1></div>
-      <form class="card lock" id="imp-login">
-        <div class="lock-icon"><img src="assets/potenta-icono.svg" alt="Potenta"></div>
-        <h2>Solo administradores</h2>
-        <p class="muted">Ingresa la contraseña del dashboard comercial. Con ella se cifran los datos nuevos antes de subirlos.</p>
-        <label for="imp-pass">Contraseña</label>
-        <input type="password" id="imp-pass" required autocomplete="current-password">
-        <p class="form-error" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-        <button class="primary" type="submit" id="imp-entrar" style="width:100%;margin-top:12px">Continuar</button>
-      </form>`;
-    $('#imp-pass', root).focus();
-    $('#imp-login', root).onsubmit = async (e) => {
-      e.preventDefault();
-      const clave = $('#imp-pass', root).value, btn = $('#imp-entrar', root);
-      btn.disabled = true; btn.textContent = 'Verificando…';
-      try {
-        st.actual = await window.PotentaComercial.descifrar(clave);
-        st.clave = clave;
-        st.metas = st.actual.metas.map((m) => ({ ...m }));
-        st.procesos = st.actual.procesos;
-        if (location.hash === '#importar') render(root);
-      } catch (err) { if (location.hash === '#importar') renderClave(root, err.message); }
-    };
+    if (olvidar) olvidar.onclick = () => { A().olvidarToken(); rerender(); };
   }
 
   window.renderImportar = (root) => render(root);

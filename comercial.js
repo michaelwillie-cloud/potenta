@@ -13,31 +13,9 @@
   const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const PROCS = ['Instrumentación', 'Automatización', 'Líder comercial'];
   const estado = (v) => (v == null ? ['Sin meta', ''] : v >= 100 ? ['Cumple', 'ok'] : v >= 80 ? ['Cerca', 'info'] : v >= 60 ? ['En riesgo', 'warn'] : ['Crítico', 'bad']);
-  const SKEY = 'potenta-comercial-clave';
-
-  let data = null; // datos descifrados (solo en memoria)
+  let data = null; // datos descifrados de la sesión (PotentaAuth)
   const f = { anio: null, meses: [], region: 'Todas', empresa: 'Ambas', proceso: 'Todos', asesor: '', orden: 'facturado', marcaVista: 'valor' };
-
-  // ---------- Descifrado ----------
-  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  async function descifrar(clave) {
-    const res = await fetch('comercial.enc.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('No se encontró el archivo de datos.');
-    const enc = await res.json();
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(enc.salt), iterations: enc.iter }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    let plano;
-    try { plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, key, b64(enc.data)); }
-    catch { const e = new Error('Contraseña incorrecta.'); e.clave = true; throw e; }
-    const stream = new Blob([plano]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const json = JSON.parse(await new Response(stream).text());
-    const filas = ({ cols, rows }) => rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]])));
-    return {
-      generado: json.generado,
-      facturas: filas(json.facturas), cotizaciones: filas(json.cotizaciones), metas: filas(json.metas),
-      productos: filas(json.productos), procesos: filas(json.procesos),
-    };
-  }
+  let ultimos = null;
 
   // ---------- Filtros ----------
   const procSet = () => (f.proceso === 'Todos' ? null : new Set(data.procesos.filter((r) => r.proceso === f.proceso).map((r) => r.asesor)));
@@ -52,7 +30,9 @@
 
   // ---------- Render ----------
   function render(root) {
-    if (!data) return renderLogin(root);
+    data = window.PotentaAuth.datos();
+    if (!data) { root.innerHTML = '<p class="muted">Inicia sesión para ver el dashboard.</p>'; return; }
+    if (data !== ultimos) { ultimos = data; f.anio = null; f.meses = []; } // datos nuevos (p. ej. tras importar un Excel)
     if (f.anio == null) f.anio = Math.max(...data.facturas.map((r) => r.anio));
     const ms = mesesEf();
     const base = data.facturas.filter((r) => r.anio === f.anio && pasa(r));
@@ -130,7 +110,7 @@
 
     root.innerHTML = `
       <div class="page-head"><h1>Dashboard comercial</h1>
-        <span class="muted" style="font-size:.85rem">Datos SAP hasta el ${esc(new Date(data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '') + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))} <a class="small-btn" href="#importar" title="Subir un Excel nuevo de SAP">⬆ Actualizar desde Excel</a> <button class="small ghost" id="c-salir" title="Bloquear de nuevo">🔒 Bloquear</button></span>
+        <span class="muted" style="font-size:.85rem">Datos SAP hasta el ${esc(new Date(data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '') + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))} ${window.PotentaAuth.esAdmin() ? '<a class="small-btn" href="#importar" title="Subir un Excel nuevo de SAP">⬆ Actualizar desde Excel</a>' : ''}</span>
       </div>
 
       <div class="card filtros">
@@ -236,86 +216,7 @@
     $('#c-orden', root).onchange = (e) => { f.orden = e.target.value; rerender(); };
     $('#c-mvista', root).onchange = (e) => { f.marcaVista = e.target.value; rerender(); };
     $('#c-reset', root).onclick = () => { Object.assign(f, { meses: [], region: 'Todas', empresa: 'Ambas', proceso: 'Todos', asesor: '' }); rerender(); };
-    $('#c-salir', root).onclick = () => { data = null; try { sessionStorage.removeItem(SKEY); } catch {} rerender(); };
   }
 
-  function renderLogin(root, msg = '') {
-    root.innerHTML = `
-      <div class="page-head"><h1>Dashboard comercial</h1></div>
-      <form class="card lock" id="c-login">
-        <div class="lock-icon"><img src="assets/potenta-icono.svg" alt="Potenta"></div>
-        <h2>Contenido protegido</h2>
-        <p class="muted">Los datos comerciales están cifrados. Ingresa la contraseña del equipo para verlos.</p>
-        <label for="c-pass">Contraseña</label>
-        <input type="password" id="c-pass" autocomplete="current-password" required>
-        <p class="form-error" id="c-err" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-        <button class="primary" type="submit" id="c-btn" style="width:100%;margin-top:12px">Ver dashboard</button>
-      </form>`;
-    const form = $('#c-login', root);
-    $('#c-pass', root).focus();
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const clave = $('#c-pass', root).value;
-      await abrir(root, clave);
-    };
-  }
-
-  async function abrir(root, clave) {
-    const btn = $('#c-btn', root);
-    if (btn) { btn.disabled = true; btn.textContent = 'Descifrando…'; }
-    try {
-      data = await descifrar(clave);
-      try { sessionStorage.setItem(SKEY, clave); } catch {}
-      if (location.hash === '#comercial') render(root);
-    } catch (err) {
-      try { sessionStorage.removeItem(SKEY); } catch {}
-      if (location.hash === '#comercial') renderLogin(root, err.message || 'No se pudo abrir.');
-    }
-  }
-
-  window.renderComercial = (root) => {
-    if (data) return render(root);
-    let guardada = null;
-    try { guardada = sessionStorage.getItem(SKEY); } catch {}
-    if (guardada) { root.innerHTML = '<div class="page-head"><h1>Dashboard comercial</h1></div><p class="muted">Abriendo…</p>'; abrir(root, guardada); }
-    else renderLogin(root);
-  };
-
-  // ---------- Cifrado (lo usa el importador de Excel) ----------
-  const toB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
-  async function cifrar(clave, datos) {
-    const columnar = (rows, cols) => ({ cols, rows: rows.map((r) => cols.map((c) => r[c] ?? null)) });
-    const payload = {
-      generado: new Date().toISOString(),
-      facturas: columnar(datos.facturas, ['fecha', 'anio', 'mes', 'factura', 'cliente', 'cartera', 'tipo', 'asesor', 'region', 'empresa', 'valor']),
-      cotizaciones: columnar(datos.cotizaciones, ['cotizacion', 'fecha', 'anio', 'mes', 'cliente', 'asesor', 'region', 'empresa', 'valor', 'resultado', 'cierre', 'dias']),
-      metas: columnar(datos.metas, ['asesor', 'region', 'tipo', 'empresa', 'meta']),
-      productos: columnar(datos.productos, ['anio', 'mes', 'factura', 'cartera', 'asesor', 'region', 'empresa', 'marca', 'cantidad', 'valor']),
-      procesos: columnar(datos.procesos, ['asesor', 'proceso', 'rol', 'region']),
-    };
-    const gz = new Blob([JSON.stringify(payload)]).stream().pipeThrough(new CompressionStream('gzip'));
-    const plano = new Uint8Array(await new Response(gz).arrayBuffer());
-    const iter = 600000;
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-    const enc = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plano));
-    return JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iter, salt: toB64(salt), iv: toB64(iv), data: toB64(enc) });
-  }
-
-  window.PotentaComercial = {
-    descifrar,
-    cifrar,
-    datos: () => data,
-    claveGuardada: () => { try { return sessionStorage.getItem(SKEY); } catch { return null; } },
-    async desbloquear(clave) {
-      data = await descifrar(clave);
-      try { sessionStorage.setItem(SKEY, clave); } catch {}
-      return data;
-    },
-    bloquear() { data = null; try { sessionStorage.removeItem(SKEY); } catch {} },
-    // Muestra de inmediato los datos recién importados en este navegador
-    usar(nuevos, clave) { data = nuevos; f.anio = null; f.meses = []; try { sessionStorage.setItem(SKEY, clave); } catch {} },
-  };
+  window.renderComercial = (root) => render(root);
 })();

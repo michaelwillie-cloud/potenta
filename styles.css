@@ -266,3 +266,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .meta-bars .track .v { position: absolute; left: 0; right: 0; text-align: center; }
 .meta-bars .tick { z-index: 0; }
 .meta-bars .track .fill, .meta-bars .track .v { z-index: 1; }
+
+/* Inicio de sesión */
+body.sin-sesion .tabs, body.sin-sesion #btn-menu, body.sin-sesion .foot { display: none; }
+body.sin-sesion .topbar { justify-content: space-between; }
+.login { margin-top: 48px; }
+.login label.check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text); font-weight: 400; cursor: pointer; }
+.login label.check input { width: auto; }
+.menu-user { padding: 8px 10px 4px; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.menu [hidden] { display: none; }
