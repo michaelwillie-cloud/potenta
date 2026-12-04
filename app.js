@@ -182,13 +182,14 @@
   }
 
   // ---------- Vistas ----------
-  const views = { resumen: renderResumen, pedidos: renderPedidos, inventario: renderInventario, tareas: renderTareas };
+  const views = { resumen: renderResumen, pedidos: renderPedidos, inventario: renderInventario, tareas: renderTareas, comercial: () => window.renderComercial($('#app')) };
   function currentView() { const v = location.hash.slice(1); return views[v] ? v : 'resumen'; }
 
   function render() {
     const v = currentView();
     $$('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
     currentCsv = null;
+    if (v === 'comercial') { views.comercial(); return; }
     if (!db) { renderWelcome(); return; }
     views[v]();
   }
@@ -243,8 +244,8 @@
     $('#app').innerHTML = `
       <div class="page-head"><h1>Resumen</h1><span class="muted">${esc(now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
       <div class="card promo">
-        <div><h2 style="margin:0">Dashboard comercial</h2><p class="muted">Facturación, metas por asesor, cotizaciones y marcas (datos de SAP). Requiere iniciar sesión en claude.ai.</p></div>
-        <a class="btn" href="https://claude.ai/artifact/KUat6m9n1fcNECXMKtg6e1" target="_blank" rel="noopener">Abrir dashboard ↗</a>
+        <div><h2 style="margin:0">Dashboard comercial</h2><p class="muted">Facturación, metas por asesor, cotizaciones y marcas (datos de SAP). Protegido con contraseña.</p></div>
+        <a class="btn" href="#comercial">Abrir dashboard 🔒</a>
       </div>
       <div class="kpis">
         <div class="card kpi"><div class="label">Ventas del mes</div><div class="value">${fmtMoney(salesMonth)}</div><div class="sub">${monthOrders.length} pedidos</div></div>
