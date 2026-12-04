@@ -22,7 +22,18 @@ con una llave aleatoria (AES-256-GCM) y, por cada usuario, esa llave cifrada con
 sus roles van dentro de la parte cifrada; afuera solo hay un identificador (hash) por usuario.
 
 - **Administrador**: ve todo, gestiona usuarios (**Menú → Usuarios**) y actualiza datos desde Excel.
-- **Lector**: solo consulta.
+- **Lector**: consulta todo.
+- **Asesor**: se vincula a un asesor de SAP y solo ve sus propias ventas, metas, cotizaciones, productos y tareas.
+  Su porción de datos va cifrada con una llave distinta; su contraseña no abre la parte general.
+  Pasar a alguien de Lector a Asesor (o al revés) exige una contraseña nueva. Si antes era Lector, las
+  versiones anteriores del archivo en el historial de Git siguen siendo legibles con su contraseña anterior.
+
+### Tareas compartidas
+
+Las tareas viajan cifradas dentro de `comercial.enc.json`. Solo el administrador las crea, edita, mueve o elimina
+(cada cambio se publica con su token). Cada asesor recibe solo las suyas. Cuando alguien entra y tiene tareas
+asignadas que no ha visto, aparece un aviso en Resumen y un contador rojo en la pestaña Tareas. La app revisa si
+hay novedades al volver a la pestaña y cada 5 minutos.
 
 Los cambios (usuarios o datos) se publican en GitHub con un token *fine-grained* del administrador con permiso
 **Contents: Read and write** solo sobre este repositorio. El token se guarda únicamente en su navegador.

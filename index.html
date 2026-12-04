@@ -34,11 +34,11 @@
         <button data-act="usuarios" data-admin>Usuarios…</button>
         <button data-act="excel-comercial" data-admin>Actualizar comercial desde Excel…</button>
         <hr data-admin>
-        <button data-act="export">Exportar respaldo (.json)</button>
-        <button data-act="import">Importar respaldo (.json)…</button>
+        <button data-act="export" data-local>Exportar respaldo (.json)</button>
+        <button data-act="import" data-local>Importar respaldo (.json)…</button>
         <button data-act="csv">Exportar vista actual (.csv)</button>
-        <button data-act="demo">Cargar datos de ejemplo</button>
-        <button data-act="reset" class="danger">Borrar datos locales</button>
+        <button data-act="demo" data-local>Cargar datos de ejemplo</button>
+        <button data-act="reset" class="danger" data-local>Borrar datos locales</button>
         <hr>
         <button data-act="salir">Cerrar sesión</button>
       </div>
@@ -62,7 +62,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <footer class="foot container" id="foot-info">Datos comerciales cifrados; solo usuarios autorizados pueden verlos. Pedidos, inventario y tareas se guardan en este navegador (<b>Menú → Exportar respaldo</b> para copiarlos).</footer>
+  <footer class="foot container" id="foot-info">Datos comerciales cifrados; solo usuarios autorizados pueden verlos. Las tareas se comparten con el equipo; pedidos e inventario se guardan en este navegador (<b>Menú → Exportar respaldo</b> para copiarlos).</footer>
 
   <p class="firma">Hecho por: <b>Michael Puesca</b></p>
 

@@ -190,13 +190,15 @@
     document.body.classList.toggle('sin-sesion', !A.sesion());
     if (!A.sesion()) { window.renderLogin($('#app'), () => { location.hash = '#resumen'; render(); }); return; }
     actualizarMenuSesion();
+    actualizarAviso();
     const v = currentView();
     $$('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
     // En pantallas angostas, desplaza la barra de pestañas para que la activa quede visible
     const act = $('#tabs a.active'), tabBar = $('#tabs');
     if (act && tabBar.scrollWidth > tabBar.clientWidth) tabBar.scrollLeft = act.offsetLeft - (tabBar.clientWidth - act.offsetWidth) / 2;
     currentCsv = null;
-    if (['comercial', 'importar', 'usuarios'].includes(v)) { views[v](); return; }
+    if (A.esAsesor() && ['pedidos', 'inventario', 'importar', 'usuarios'].includes(v)) { location.hash = '#resumen'; return; }
+    if (['comercial', 'importar', 'usuarios', 'tareas'].includes(v)) { views[v](); return; }
     if (!db && v !== 'resumen') { renderWelcome(); return; }
     views[v]();
   }
@@ -226,14 +228,14 @@
   const estadoMeta = (v) => (v == null ? '' : v >= 100 ? 'ok' : v >= 80 ? 'info' : v >= 60 ? 'warn' : 'bad');
   function renderResumen() {
     const sap = window.PotentaAuth.datos();
-    if (sap) return renderResumenSAP(sap);
-    $('#app').innerHTML = `<div class="page-head"><h1>Resumen</h1></div>${renderResumenLocal()}`;
+    if (sap && sap.facturas.length) return renderResumenSAP(sap);
+    $('#app').innerHTML = `<div class="page-head"><h1>Resumen</h1></div>${avisoTareas()}${renderResumenLocal()}`;
   }
 
   function renderResumenSAP(d) {
     const sum = (a, f) => a.reduce((s, r) => s + (f(r) || 0), 0);
     const fac = d.facturas;
-    const ultFecha = fac.reduce((m, r) => (r.fecha > m ? r.fecha : m), '');
+    const ultFecha = d.corte || fac.reduce((m, r) => (r.fecha > m ? r.fecha : m), '');
     const anio = Number(ultFecha.slice(0, 4)), mes = Number(ultFecha.slice(5, 7));
     const delMes = (a, y, m) => a.filter((r) => r.anio === y && r.mes === m);
     const prev = mes === 1 ? [anio - 1, 12] : [anio, mes - 1];
@@ -277,9 +279,10 @@
     $('#app').innerHTML = `
       <div class="page-head"><h1>Resumen</h1><span class="muted">Datos SAP hasta el ${esc(new Date(ultFecha + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
       <div class="card promo">
-        <div><h2 style="margin:0">Dashboard comercial</h2><p class="muted">Filtra por mes, región, empresa, proceso y asesor; cotizaciones y marcas en detalle.</p></div>
+        <div><h2 style="margin:0">Dashboard comercial</h2><p class="muted">${window.PotentaAuth.esAsesor() ? 'Tus ventas por mes, empresa y región; tus cotizaciones, marcas y clientes en detalle.' : 'Filtra por mes, región, empresa, proceso y asesor; cotizaciones y marcas en detalle.'}</p></div>
         <a class="btn" href="#comercial">Ver dashboard completo →</a>
       </div>
+      ${avisoTareas()}
       <div class="kpis">
         <div class="card kpi"><div class="label">Ventas de ${nombreMes}</div><div class="value">${m0(ventasMes)}</div>
           <div class="sub">${int0(fMes.length)} facturas${varMes != null ? ` · <span style="color:var(--${varMes >= 0 ? 'ok' : 'bad'})">${varMes >= 0 ? '▲' : '▼'} ${pct1(Math.abs(varMes))}</span> vs ${MES_L[prev[1] - 1]}` : ''}</div></div>
@@ -308,7 +311,7 @@
       </div>
       <div class="grid-2">
         <div class="card">
-          <h2>Asesores en ${nombreMes} frente a su meta</h2>
+          <h2>${window.PotentaAuth.esAsesor() ? `Tu meta de ${nombreMes}` : `Asesores en ${nombreMes} frente a su meta`}</h2>
           <ul class="list">${asesores.map((x) => `<li><span>${esc(x.a)} <span class="muted">${m0(x.fa)} de ${m0(x.me)}</span></span>${badge(pct1(x.p), estadoMeta(x.p))}</li>`).join('')}</ul>
         </div>
         <div class="card">
@@ -323,12 +326,12 @@
   // Inventario y tareas propios (solo si se cargaron en este navegador)
   function renderResumenLocal() {
     const L = db || empty();
-    const low = L.products.filter(isLow);
-    const pend = L.tasks.filter((t) => t.estado !== 'hecho').sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999')).slice(0, 6);
+    const low = window.PotentaAuth.esAsesor() ? [] : L.products.filter(isLow);
+    const pend = window.PotentaAuth.tareas().filter((t) => t.estado !== 'hecho').sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999')).slice(0, 6);
     if (!low.length && !pend.length) return '';
     return `<div class="grid-2">
       ${low.length ? `<div class="card"><h2>Reponer inventario</h2><ul class="list">${low.map((p) => `<li><span>${esc(p.nombre)} <span class="muted">${esc(p.sku || '')}</span></span><span>${badge(`${fmtNum(p.stock)} / mín. ${fmtNum(p.minimo)}`, num(p.stock) <= 0 ? 'bad' : 'warn')}</span></li>`).join('')}</ul></div>` : ''}
-      ${pend.length ? `<div class="card"><h2>Próximas tareas</h2><ul class="list">${pend.map((t) => `<li><span>${esc(t.titulo)} <span class="muted">· ${esc(t.responsable || 'Sin asignar')}</span></span><span>${badge(fmtDate(t.vence), t.vence && t.vence < today() ? 'bad' : '')}</span></li>`).join('')}</ul></div>` : ''}
+      ${pend.length ? `<div class="card"><h2>${window.PotentaAuth.esAsesor() ? 'Mis tareas pendientes' : 'Próximas tareas'}</h2><ul class="list">${pend.map((t) => `<li><span>${esc(t.titulo)} <span class="muted">· ${esc(t.responsable || 'Sin asignar')}</span></span><span>${badge(fmtDate(t.vence), t.vence && t.vence < today() ? 'bad' : '')}</span></li>`).join('')}</ul></div>` : ''}
     </div>`;
   }
 
@@ -580,12 +583,47 @@
     });
   }
 
-  // ----- Tareas -----
+  // ----- Tareas (compartidas: se publican cifradas en GitHub; solo el administrador las modifica) -----
+  const PA = () => window.PotentaAuth;
+  const yo = () => PA().sesion()?.usuario || '';
+  const mismo = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+  // Avisos: tareas asignadas a mí que todavía no vi en este navegador
+  const VKEY = () => `potenta-vistas|${yo().toLowerCase()}`;
+  function vistas() { try { return JSON.parse(localStorage.getItem(VKEY()) || '[]'); } catch { return []; } }
+  function marcarVistas(ids) { if (!ids.length) return; try { localStorage.setItem(VKEY(), JSON.stringify([...new Set([...vistas(), ...ids])].slice(-1000))); } catch {} }
+  function tareasNuevas() { const v = new Set(vistas()); return PA().tareas().filter((t) => mismo(t.responsable, yo()) && t.estado !== 'hecho' && !v.has(t.id)); }
+  function actualizarAviso() {
+    const n = tareasNuevas().length, a = $('#tabs a[data-view="tareas"]');
+    if (a) a.innerHTML = `Tareas${n ? ` <span class="tab-count" title="${n} nueva${n > 1 ? 's' : ''}">${n}</span>` : ''}`;
+  }
+  function avisoTareas() {
+    const nuevas = tareasNuevas();
+    if (!nuevas.length) return '';
+    return `<div class="card alerta">
+      <div><h2>🔔 Tienes ${nuevas.length === 1 ? 'una tarea nueva' : `${nuevas.length} tareas nuevas`}</h2>
+        <ul>${nuevas.slice(0, 5).map((t) => `<li><b>${esc(t.titulo)}</b>${t.vence ? ` <span class="muted">· vence ${esc(fmtDate(t.vence))}</span>` : ''}${t.creadoPor ? ` <span class="muted">· de ${esc(t.creadoPor)}</span>` : ''}</li>`).join('')}${nuevas.length > 5 ? `<li class="muted">y ${nuevas.length - 5} más…</li>` : ''}</ul></div>
+      <a class="btn" href="#tareas">Ver mis tareas →</a>
+    </div>`;
+  }
+
+  let publicandoTareas = false;
+  async function guardarTareas(lista, mensaje, ok) {
+    if (!PA().esAdmin()) { toast('Solo el administrador puede modificar tareas.'); return false; }
+    if (!PA().token()) { toast('Falta el token de GitHub: pégalo en Menú → Usuarios.'); return false; }
+    publicandoTareas = true; render();
+    try { await PA().publicar({ tareas: lista }, mensaje, PA().token()); toast(ok); return true; }
+    catch (e) { toast(`No se pudo guardar: ${e.message}`); return false; }
+    finally { publicandoTareas = false; render(); }
+  }
+
   function renderTareas() {
     const f = filters.tareas;
     const q = norm(f.q);
+    const A = PA(), admin = A.esAdmin(), asesor = A.esAsesor(), puede = admin && !publicandoTareas;
+    const todas = A.tareas();
     const people = personas();
-    const rows = db.tasks.filter((t) =>
+    const rows = todas.filter((t) =>
       (!q || norm(`${t.titulo} ${t.descripcion} ${t.responsable}`).includes(q)) &&
       (!f.resp || t.responsable === f.resp) &&
       (!f.prio || t.prioridad === f.prio));
@@ -593,64 +631,85 @@
     rows.sort((a, b) => (prioOrder[a.prioridad] ?? 3) - (prioOrder[b.prioridad] ?? 3) || (a.vence || '9999').localeCompare(b.vence || '9999'));
     currentCsv = { name: 'tareas', rows: [['Tarea', 'Descripción', 'Responsable', 'Estado', 'Prioridad', 'Vence'],
       ...rows.map((t) => [t.titulo, t.descripcion, t.responsable, TASK_STATES[t.estado], PRIORITIES[t.prioridad]?.label, t.vence])] };
+    const nuevas = new Set(tareasNuevas().map((t) => t.id));
+    const locales = admin ? (db?.tasks || []) : [];
 
     $('#app').innerHTML = `
-      <div class="page-head"><h1>Tareas</h1><button class="primary" id="new-task">+ Nueva tarea</button></div>
+      <div class="page-head"><h1>${asesor ? 'Mis tareas' : 'Tareas'}</h1>
+        ${admin ? `<span>${publicandoTareas ? '<span class="muted">Publicando…</span> ' : ''}<button class="primary" id="new-task" ${puede ? '' : 'disabled'}>+ Nueva tarea</button></span>` : ''}</div>
+      ${locales.length ? `<div class="card alerta"><div><h2>Tareas guardadas solo en este navegador</h2><p class="muted" style="margin:0">Hay ${locales.length} tarea${locales.length > 1 ? 's' : ''} de antes de que las tareas fueran compartidas. Publícalas para que el equipo las vea.</p></div>
+        <span class="toolbar" style="margin:0"><button class="primary" id="t-migrar" ${puede ? '' : 'disabled'}>Publicarlas</button><button id="t-descartar" ${puede ? '' : 'disabled'}>Descartar</button></span></div>` : ''}
       <div class="toolbar">
         <input type="search" placeholder="Buscar tareas…" data-filter="q" value="${esc(f.q)}">
-        <select data-filter="resp"><option value="">Todos los responsables</option>${people.map((r) => `<option ${f.resp === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+        ${asesor ? '' : `<select data-filter="resp"><option value="">Todos los responsables</option>${people.map((r) => `<option ${f.resp === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}
         <select data-filter="prio"><option value="">Todas las prioridades</option>${Object.entries(PRIORITIES).map(([k, v]) => `<option value="${k}" ${f.prio === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
       </div>
-      <p class="muted" style="margin-top:0">Arrastra las tarjetas entre columnas para cambiar su estado.</p>
+      <p class="muted" style="margin-top:0">${admin ? 'Arrastra las tarjetas entre columnas para cambiar su estado. Cada cambio se publica para el equipo; la persona asignada verá un aviso al entrar.'
+        : asesor ? 'Estas son las tareas asignadas a ti. Si necesitas cambiar algo, avísale al administrador.' : 'Solo el administrador puede crear o modificar tareas.'}</p>
       <div class="board">${Object.entries(TASK_STATES).map(([k, label]) => {
         const list = rows.filter((t) => t.estado === k);
-        return `<section class="col" data-state="${k}"><h3><span>${label}</span><span>${list.length}</span></h3>${list.map(taskCard).join('') || ''}</section>`;
+        return `<section class="col" data-state="${k}"><h3><span>${label}</span><span>${list.length}</span></h3>${list.map((t) => taskCard(t, puede, nuevas.has(t.id))).join('') || ''}</section>`;
       }).join('')}</div>`;
 
-    $('#new-task').onclick = () => taskForm();
     bindFilters('tareas');
+    marcarVistas([...nuevas]); // ya las vio: el aviso desaparece la próxima vez
+    if (nuevas.size) actualizarAviso();
+    if (!admin) return;
+    $('#new-task').onclick = () => taskForm();
+    const mig = $('#t-migrar');
+    if (mig) {
+      mig.onclick = async () => {
+        const lista = [...todas, ...locales.map((t) => ({ ...t, id: t.id || uid(), creado: t.creado || new Date().toISOString(), creadoPor: t.creadoPor || yo() }))];
+        if (await guardarTareas(lista, `Publica ${locales.length} tareas`, 'Tareas publicadas para el equipo')) { db.tasks = []; save(); render(); }
+      };
+      $('#t-descartar').onclick = () => confirmDialog('Descartar tareas locales', `Se borrarán ${locales.length} tareas guardadas solo en este navegador.`, () => { db.tasks = []; }, 'Descartar');
+    }
+    if (!puede) return;
     $$('.task').forEach((el) => {
-      const t = db.tasks.find((x) => x.id === el.dataset.id);
+      const t = todas.find((x) => x.id === el.dataset.id);
       el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; });
       $('[data-act="edit"]', el).onclick = () => taskForm(t);
       $('[data-act="del"]', el).onclick = () => confirmDialog('Eliminar tarea', `¿Eliminar "${t.titulo}"? Esta acción no se puede deshacer.`, () => {
-        db.tasks = db.tasks.filter((x) => x !== t); save(); render(); toast('Tarea eliminada');
+        guardarTareas(todas.filter((x) => x.id !== t.id), `Elimina tarea: ${t.titulo}`, 'Tarea eliminada');
       });
-      $('[data-act="move"]', el).onchange = (e) => { t.estado = e.target.value; save(); render(); };
+      $('[data-act="move"]', el).onchange = (e) => mover(todas, t, e.target.value);
     });
     $$('.col').forEach((col) => {
       col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('drop'); });
       col.addEventListener('dragleave', () => col.classList.remove('drop'));
       col.addEventListener('drop', (e) => {
         e.preventDefault(); col.classList.remove('drop');
-        const t = db.tasks.find((x) => x.id === e.dataTransfer.getData('text/plain'));
-        if (t && t.estado !== col.dataset.state) { t.estado = col.dataset.state; save(); render(); }
+        const t = todas.find((x) => x.id === e.dataTransfer.getData('text/plain'));
+        if (t && t.estado !== col.dataset.state) mover(todas, t, col.dataset.state);
       });
     });
   }
+  function mover(todas, t, estado) {
+    guardarTareas(todas.map((x) => (x.id === t.id ? { ...x, estado } : x)), `Tarea "${t.titulo}" → ${TASK_STATES[estado]}`, `Movida a ${TASK_STATES[estado]}`);
+  }
 
-  function taskCard(t) {
+  function taskCard(t, puede, nueva) {
     const overdue = t.estado !== 'hecho' && t.vence && t.vence < today();
     const pr = PRIORITIES[t.prioridad] || PRIORITIES.media;
-    return `<article class="task ${overdue ? 'overdue' : ''}" draggable="true" data-id="${t.id}">
-      <div class="t">${esc(t.titulo)}</div>
+    return `<article class="task ${overdue ? 'overdue' : ''} ${nueva ? 'nueva' : ''} ${puede ? '' : 'solo-ver'}" ${puede ? 'draggable="true"' : ''} data-id="${esc(t.id)}">
+      <div class="t">${nueva ? '<span class="badge info">Nueva</span> ' : ''}${esc(t.titulo)}</div>
       ${t.descripcion ? `<div class="muted" style="font-size:.85rem;margin-bottom:6px">${esc(t.descripcion)}</div>` : ''}
       <div class="meta">${badge(pr.label, pr.cls)}${t.vence ? badge((overdue ? 'Vencida · ' : '') + fmtDate(t.vence), overdue ? 'bad' : '') : ''}</div>
       <div class="foot-row">
         <span class="muted" style="font-size:.85rem">👤 ${esc(t.responsable || 'Sin asignar')}</span>
-        <select class="status" data-act="move" aria-label="Mover a">${Object.entries(TASK_STATES).map(([k, v]) => `<option value="${k}" ${t.estado === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        ${puede ? `<select class="status" data-act="move" aria-label="Mover a">${Object.entries(TASK_STATES).map(([k, v]) => `<option value="${k}" ${t.estado === k ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ''}
       </div>
-      <div class="task-acts">
+      ${puede ? `<div class="task-acts">
         <button class="small" data-act="edit" title="Editar esta tarea">✎ Editar</button>
         <button class="small danger" data-act="del" title="Eliminar esta tarea">🗑 Eliminar</button>
-      </div>
+      </div>` : ''}
     </article>`;
   }
 
   // Responsables: los usuarios de la app (Menú → Usuarios) más los ya usados en tareas anteriores
   function personas(extra) {
-    const cuentas = window.PotentaAuth.cuentas().map((c) => c.usuario);
-    return [...new Set([...cuentas, ...db.tasks.map((x) => x.responsable), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+    const cuentas = PA().cuentas().map((c) => c.usuario);
+    return [...new Set([...cuentas, ...PA().tareas().map((x) => x.responsable), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   }
 
   function taskForm(task) {
@@ -658,6 +717,7 @@
     const people = personas(t.responsable);
     openDialog({
       title: task ? 'Editar tarea' : 'Nueva tarea',
+      ok: 'Guardar y publicar',
       body: `<div class="form-grid">
         ${field('titulo', 'Título', t.titulo, { required: true, full: true })}
         ${field('descripcion', 'Descripción', t.descripcion, { type: 'textarea', full: true })}
@@ -665,17 +725,21 @@
         ${field('vence', 'Fecha límite', t.vence, { type: 'date' })}
         ${field('estado', 'Estado', t.estado, { options: TASK_STATES })}
         ${field('prioridad', 'Prioridad', t.prioridad, { options: Object.fromEntries(Object.entries(PRIORITIES).map(([k, v]) => [k, v.label])) })}
-        ${task ? '<div class="full"><button type="button" class="danger small" id="del-task">Eliminar tarea</button></div>' : ''}
       </div>`,
-      onOpen: (body) => {
-        const del = $('#del-task', body);
-        if (del) del.onclick = () => { dlg.close(); confirmDialog('Eliminar tarea', `¿Eliminar "${task.titulo}"?`, () => { db.tasks = db.tasks.filter((x) => x !== task); toast('Tarea eliminada'); }); };
-      },
       onSubmit: (fd) => {
         const next = { titulo: fd.titulo.trim(), descripcion: fd.descripcion.trim(), responsable: fd.responsable.trim(), vence: fd.vence, estado: fd.estado, prioridad: fd.prioridad };
         if (!next.titulo) return 'El título es obligatorio.';
-        if (task) { Object.assign(task, next); toast('Tarea actualizada'); }
-        else { db.tasks.push({ id: uid(), ...next }); toast('Tarea creada'); }
+        const todas = PA().tareas();
+        const para = next.responsable ? ` para ${next.responsable}` : '';
+        if (task) {
+          // Si se reasigna a otra persona, cuenta como tarea nueva para ella (nuevo id → nuevo aviso)
+          const reasignada = !mismo(task.responsable, next.responsable) && next.responsable;
+          const lista = todas.map((x) => (x.id === task.id ? { ...x, ...next, ...(reasignada ? { id: uid(), creadoPor: yo() } : {}) } : x));
+          guardarTareas(lista, `Edita tarea${para}: ${next.titulo}`, 'Tarea actualizada');
+        } else {
+          guardarTareas([...todas, { id: uid(), ...next, creado: new Date().toISOString(), creadoPor: yo() }], `Asigna tarea${para}: ${next.titulo}`,
+            next.responsable ? `Tarea asignada a ${next.responsable}` : 'Tarea creada');
+        }
       },
     });
   }
@@ -782,12 +846,22 @@
   // Menú de sesión: usuario actual y opciones de administrador
   function actualizarMenuSesion() {
     const A = window.PotentaAuth, s = A.sesion();
-    $('#menu-usuario').textContent = s ? `${s.usuario} · ${s.rol === 'admin' ? 'Administrador' : 'Lector'}` : '';
+    $('#menu-usuario').textContent = s ? `${s.usuario} · ${{ admin: 'Administrador', lector: 'Lector', asesor: `Asesor (${s.asesor})` }[s.rol] || s.rol}` : '';
     $$('#menu [data-admin]').forEach((el) => { el.hidden = !A.esAdmin(); });
+    $$('#menu [data-local]').forEach((el) => { el.hidden = A.esAsesor(); });
+    $$('#tabs a[data-view="pedidos"], #tabs a[data-view="inventario"]').forEach((el) => { el.hidden = A.esAsesor(); });
   }
 
   window.openDialog = openDialog;
   window.addEventListener('hashchange', render);
   $('#app').innerHTML = '<p class="muted" style="margin-top:32px">Cargando…</p>';
   window.PotentaAuth.restaurar().finally(render);
+  let ultimoRefresco = Date.now();
+  async function refrescar() {
+    if (document.hidden || publicandoTareas || dlg.open || Date.now() - ultimoRefresco < 60000) return;
+    ultimoRefresco = Date.now();
+    if (await window.PotentaAuth.refrescar()) render();
+  }
+  document.addEventListener('visibilitychange', refrescar);
+  setInterval(refrescar, 5 * 60000);
 })();

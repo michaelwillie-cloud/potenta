@@ -32,6 +32,8 @@
   function render(root) {
     data = window.PotentaAuth.datos();
     if (!data) { root.innerHTML = '<p class="muted">Inicia sesión para ver el dashboard.</p>'; return; }
+    if (!data.facturas.length) { root.innerHTML = '<div class="page-head"><h1>Dashboard comercial</h1></div><div class="card"><p class="muted" style="margin:0">Todavía no hay ventas registradas a tu nombre en los datos de SAP.</p></div>'; return; }
+    const asesor = window.PotentaAuth.esAsesor();
     if (data !== ultimos) { ultimos = data; f.anio = null; f.meses = []; } // datos nuevos (p. ej. tras importar un Excel)
     if (f.anio == null) f.anio = Math.max(...data.facturas.map((r) => r.anio));
     const ms = mesesEf();
@@ -108,14 +110,14 @@
     const grupoCard = (titulo, rows) => `<div class="card"><h2>${titulo}</h2><table class="mini"><thead><tr><th class="nosort"></th><th class="nosort num">Facturado</th><th class="nosort num">Meta</th><th class="nosort num">Cumpl.</th></tr></thead><tbody>${
       rows.map((r) => `<tr><td><b>${esc(r.g)}</b></td><td class="num">${money(r.fa)}</td><td class="num muted">${r.me ? money(r.me) : '—'}</td><td class="num">${r.p == null ? '—' : `<span class="badge ${estado(r.p)[1]}">${pct(r.p)}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
 
-    const corte = new Date(data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '') + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' });
+    const corte = new Date((data.corte || data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '')) + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' });
     root.innerHTML = `
       <div class="print-head">
         <img src="assets/potenta-icono.svg" alt="" width="34" height="37">
         <div><div class="ph-name">POTENTA</div><div class="ph-sub">Informe comercial</div></div>
         <div class="ph-meta">Generado el ${esc(new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))}<br>Datos SAP hasta el ${esc(corte)}</div>
       </div>
-      <div class="page-head"><h1>Dashboard comercial</h1>
+      <div class="page-head"><h1>${asesor ? `Mis ventas · ${esc(window.PotentaAuth.sesion().asesor)}` : 'Dashboard comercial'}</h1>
         <span class="muted head-actions" style="font-size:.85rem"><span class="no-print">Datos SAP hasta el ${esc(corte)}</span> <button class="small-btn" id="c-pdf" title="Descargar este informe en PDF con los filtros actuales">⬇ Descargar PDF</button>${window.PotentaAuth.esAdmin() ? '<a class="small-btn" href="#importar" title="Subir un Excel nuevo de SAP">⬆ Actualizar desde Excel</a>' : ''}</span>
       </div>
       <p class="print-filtros"><b>Periodo:</b> ${esc(periodoTxt)} · <b>Región:</b> ${esc(f.region)} · <b>Empresa:</b> ${esc(f.empresa === 'Ambas' ? 'ST e IP' : f.empresa)} · <b>Proceso:</b> ${esc(f.proceso)} · <b>Asesor:</b> ${esc(f.asesor || 'Todos')}</p>
@@ -128,7 +130,7 @@
         <div class="frow"><span class="flabel">Región</span><div class="chips">${['Todas', 'Costa', 'Sierra', 'Sin asignar'].map((r) => chip('region', r, f.region === r)).join('')}</div></div>
         <div class="frow"><span class="flabel">Empresa</span><div class="chips">${[['Ambas', 'Ambas'], ['ST', 'ST · Sensortecsa'], ['IP', 'IP · Instruprocesos']].map(([v, l]) => chip('empresa', v, f.empresa === v, l)).join('')}</div></div>
         <div class="frow"><span class="flabel">Proceso</span><div class="chips">${['Todos', ...PROCS].map((p) => chip('proceso', p, f.proceso === p)).join('')}</div></div>
-        <div class="frow"><span class="flabel">Asesor</span><select id="c-asesor" style="max-width:320px"><option value="">Todos los asesores</option>${asesorOpts.map((a) => `<option ${f.asesor === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+        <div class="frow" ${asesor ? 'hidden' : ''}><span class="flabel">Asesor</span><select id="c-asesor" style="max-width:320px"><option value="">Todos los asesores</option>${asesorOpts.map((a) => `<option ${f.asesor === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
           <button class="small" id="c-reset">Quitar filtros</button></div>
       </div>
 
