@@ -584,7 +584,7 @@
   function renderTareas() {
     const f = filters.tareas;
     const q = norm(f.q);
-    const people = [...new Set(db.tasks.map((t) => t.responsable).filter(Boolean))].sort();
+    const people = personas();
     const rows = db.tasks.filter((t) =>
       (!q || norm(`${t.titulo} ${t.descripcion} ${t.responsable}`).includes(q)) &&
       (!f.resp || t.responsable === f.resp) &&
@@ -641,16 +641,21 @@
     </article>`;
   }
 
+  // Responsables: los usuarios de la app (Menú → Usuarios) más los ya usados en tareas anteriores
+  function personas(extra) {
+    const cuentas = window.PotentaAuth.cuentas().map((c) => c.usuario);
+    return [...new Set([...cuentas, ...db.tasks.map((x) => x.responsable), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
   function taskForm(task) {
     const t = task || { titulo: '', descripcion: '', responsable: '', estado: 'pendiente', prioridad: 'media', vence: '' };
-    const people = [...new Set(db.tasks.map((x) => x.responsable).filter(Boolean))];
+    const people = personas(t.responsable);
     openDialog({
       title: task ? 'Editar tarea' : 'Nueva tarea',
       body: `<div class="form-grid">
         ${field('titulo', 'Título', t.titulo, { required: true, full: true })}
         ${field('descripcion', 'Descripción', t.descripcion, { type: 'textarea', full: true })}
-        ${field('responsable', 'Responsable', t.responsable, { attrs: 'list="people" autocomplete="off"' })}
-        <datalist id="people">${people.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
+        ${field('responsable', 'Responsable', t.responsable, { options: { '': 'Sin asignar', ...Object.fromEntries(people.map((p) => [p, p])) } })}
         ${field('vence', 'Fecha límite', t.vence, { type: 'date' })}
         ${field('estado', 'Estado', t.estado, { options: TASK_STATES })}
         ${field('prioridad', 'Prioridad', t.prioridad, { options: Object.fromEntries(Object.entries(PRIORITIES).map(([k, v]) => [k, v.label])) })}
