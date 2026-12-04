@@ -151,7 +151,7 @@
 
       <div class="kpis">
         <div class="card kpi"><div class="label">Facturado</div><div class="value">${money(facturado)}</div><div class="sub">${int(periodo.length)} facturas</div></div>
-        <div class="card kpi"><div class="label">Cumplimiento de meta</div><div class="value">${pct(cumpl)}</div><div class="sub">Meta ${meta ? money(meta) : '—'}${meta ? ` · brecha ${money(facturado - meta)}` : ''}</div></div>
+        <div class="card kpi"><div class="label">Cumplimiento de meta</div><div class="value">${pct(cumpl)}</div><div class="sub">Meta ${meta ? money(meta) : '—'}${meta ? (facturado >= meta ? ` · superada por ${money(facturado - meta)}` : ` · faltan ${money(meta - facturado)}`) : ''}</div></div>
         <div class="card kpi"><div class="label">Clientes atendidos</div><div class="value">${int(clientes)}</div><div class="sub">Ticket promedio ${money(periodo.length ? facturado / periodo.length : 0)}</div></div>
         <div class="card kpi"><div class="label">Conversión de cotizaciones</div><div class="value">${pct(ck.conv)}</div><div class="sub">${int(ck.gan)} ganadas de ${int(ck.env)} · ${pct(ck.convV)} en valor</div></div>
       </div>
@@ -243,7 +243,7 @@
     root.innerHTML = `
       <div class="page-head"><h1>Dashboard comercial</h1></div>
       <form class="card lock" id="c-login">
-        <div class="lock-icon">🔒</div>
+        <div class="lock-icon"><img src="assets/potenta-icono.svg" alt="Potenta"></div>
         <h2>Contenido protegido</h2>
         <p class="muted">Los datos comerciales están cifrados. Ingresa la contraseña del equipo para verlos.</p>
         <label for="c-pass">Contraseña</label>

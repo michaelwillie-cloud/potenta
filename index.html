@@ -5,12 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Potenta · Gestión</title>
   <meta name="description" content="Gestión interna de Potenta: pedidos, inventario y tareas.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232f5bea'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'>P</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="assets/potenta-icono.svg">
+  <meta name="theme-color" content="#E85400">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">P</span><span>Potenta</span></div>
+    <a class="brand" href="#resumen" aria-label="Potenta · inicio">
+      <img class="brand-icon" src="assets/potenta-icono.svg" alt="" width="34" height="37">
+      <span class="brand-text"><span class="brand-name">POTENTA</span><span class="brand-tag"><span class="o">Potenciamos</span> la industria</span></span>
+    </a>
     <nav class="tabs" id="tabs">
       <a href="#resumen" data-view="resumen">Resumen</a>
       <a href="#pedidos" data-view="pedidos">Pedidos</a>
@@ -20,7 +27,7 @@
     </nav>
     <div class="actions">
       <button class="ghost" id="btn-theme" title="Cambiar tema" aria-label="Cambiar tema">☾</button>
-      <button class="ghost" id="btn-menu" aria-haspopup="true" aria-label="Datos">Datos ▾</button>
+      <button class="ghost" id="btn-menu" aria-haspopup="true" aria-label="Datos"><span class="lbl">Datos ▾</span><span class="ico" aria-hidden="true">⋯</span></button>
       <div class="menu" id="menu" hidden>
         <button data-act="export">Exportar respaldo (.json)</button>
         <button data-act="import">Importar respaldo…</button>

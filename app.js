@@ -188,6 +188,9 @@
   function render() {
     const v = currentView();
     $$('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
+    // En pantallas angostas, desplaza la barra de pestañas para que la activa quede visible
+    const act = $('#tabs a.active'), tabBar = $('#tabs');
+    if (act && tabBar.scrollWidth > tabBar.clientWidth) tabBar.scrollLeft = act.offsetLeft - (tabBar.clientWidth - act.offsetWidth) / 2;
     currentCsv = null;
     if (v === 'comercial') { views.comercial(); return; }
     if (!db) { renderWelcome(); return; }

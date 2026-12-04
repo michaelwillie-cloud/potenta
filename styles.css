@@ -1,40 +1,46 @@
+/* Colores de marca Potenta: naranja #E85400, grafito #1B1B1B, gris #424950 */
 :root {
-  --bg: #f5f6fa;
+  --brand: #E85400;
+  --bg: #f6f5f4;
   --surface: #ffffff;
-  --surface-2: #f0f2f7;
-  --border: #e1e4ec;
-  --text: #1b1f2a;
-  --muted: #646b7d;
-  --primary: #2f5bea;
+  --surface-2: #f1efed;
+  --border: #e4e1de;
+  --text: #1b1b1b;
+  --muted: #5b5b5b;
+  --primary: #c94800;        /* naranja accesible para texto y botones (AA) */
   --primary-ink: #ffffff;
-  --ok: #1f8a4c;
-  --warn: #b26b00;
-  --bad: #c83434;
-  --info: #2f5bea;
-  --ok-bg: #e3f4ea;
-  --warn-bg: #fdf1dc;
-  --bad-bg: #fbe5e5;
-  --info-bg: #e5ecfd;
-  --shadow: 0 1px 2px rgba(20, 24, 40, .06), 0 4px 16px rgba(20, 24, 40, .05);
+  --accent: #E85400;         /* naranja de marca para barras, bordes y logo */
+  --accent-soft: #fdebe0;
+  --ok: #1f7a45;
+  --warn: #9a5b00;
+  --bad: #c0322b;
+  --info: #424950;
+  --ok-bg: #e2f2e8;
+  --warn-bg: #fbefd6;
+  --bad-bg: #fbe4e2;
+  --info-bg: #e9ebee;
+  --shadow: 0 1px 2px rgba(27, 27, 27, .05), 0 4px 16px rgba(27, 27, 27, .05);
   --radius: 12px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #11141b; --surface: #191d26; --surface-2: #222734; --border: #2d3343;
-    --text: #e8ebf2; --muted: #9aa2b5; --primary: #6c8cff; --primary-ink: #0d1020;
-    --ok: #5fcf8f; --warn: #f0b354; --bad: #ff7a7a; --info: #8aa4ff;
-    --ok-bg: #18311f; --warn-bg: #3a2c12; --bad-bg: #3b1b1d; --info-bg: #1d2747;
-    --shadow: 0 1px 2px rgba(0,0,0,.3);
+    --bg: #131313; --surface: #1c1c1c; --surface-2: #262626; --border: #333;
+    --text: #f0efee; --muted: #a3a3a3; --primary: #ff7a2e; --primary-ink: #1b1b1b;
+    --accent: #ff6a14; --accent-soft: #3a2214;
+    --ok: #5fcf8f; --warn: #f0b354; --bad: #ff7a72; --info: #b8c0c9;
+    --ok-bg: #17301f; --warn-bg: #3a2c12; --bad-bg: #3b1b1b; --info-bg: #2a2e33;
+    --shadow: 0 1px 2px rgba(0,0,0,.35);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #11141b; --surface: #191d26; --surface-2: #222734; --border: #2d3343;
-  --text: #e8ebf2; --muted: #9aa2b5; --primary: #6c8cff; --primary-ink: #0d1020;
-  --ok: #5fcf8f; --warn: #f0b354; --bad: #ff7a7a; --info: #8aa4ff;
-  --ok-bg: #18311f; --warn-bg: #3a2c12; --bad-bg: #3b1b1d; --info-bg: #1d2747;
-  --shadow: 0 1px 2px rgba(0,0,0,.3);
+  --bg: #131313; --surface: #1c1c1c; --surface-2: #262626; --border: #333;
+  --text: #f0efee; --muted: #a3a3a3; --primary: #ff7a2e; --primary-ink: #1b1b1b;
+  --accent: #ff6a14; --accent-soft: #3a2214;
+  --ok: #5fcf8f; --warn: #f0b354; --bad: #ff7a72; --info: #b8c0c9;
+  --ok-bg: #17301f; --warn-bg: #3a2c12; --bad-bg: #3b1b1b; --info-bg: #2a2e33;
+  --shadow: 0 1px 2px rgba(0,0,0,.35);
   color-scheme: dark;
 }
 
@@ -42,32 +48,34 @@
 html, body { margin: 0; }
 body {
   background: var(--bg); color: var(--text);
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.45 "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .container { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
-h1 { font-size: 1.5rem; margin: 0; }
-h2 { font-size: 1.1rem; margin: 0 0 12px; }
+h1 { font: 700 1.65rem/1.15 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0; letter-spacing: .01em; }
+h2 { font: 700 1.15rem/1.2 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 12px; letter-spacing: .01em; }
 a { color: var(--primary); }
 
 /* Top bar */
 .topbar {
   position: sticky; top: 0; z-index: 10;
-  display: flex; align-items: center; gap: 16px;
-  padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 20px;
+  padding: 10px 20px; background: var(--surface);
+  border-bottom: 3px solid var(--brand);
 }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.05rem; }
-.logo {
-  width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
-  background: var(--primary); color: var(--primary-ink); font-weight: 800;
-}
-.tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); flex: 0 0 auto; }
+.brand-icon { width: 34px; height: auto; display: block; }
+.brand-text { display: flex; flex-direction: column; justify-content: center; line-height: 1; }
+.brand-name { font: 700 22px/1 "Barlow Semi Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; }
+.brand-tag { font: 500 11px/1 "Barlow", sans-serif; color: var(--muted); margin-top: 4px; letter-spacing: .02em; }
+.brand-tag .o { color: var(--brand); }
+.tabs { position: relative; display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; }
 .tabs a {
   padding: 7px 12px; border-radius: 8px; text-decoration: none; color: var(--muted);
   white-space: nowrap; font-weight: 500;
 }
 .tabs a:hover { background: var(--surface-2); color: var(--text); }
-.tabs a.active { background: var(--info-bg); color: var(--primary); }
+.tabs a.active { background: var(--accent-soft); color: var(--primary); box-shadow: inset 0 -2px 0 var(--brand); }
 .actions { position: relative; display: flex; gap: 6px; }
 .menu {
   position: absolute; right: 0; top: calc(100% + 6px); min-width: 240px;
@@ -79,11 +87,20 @@ a { color: var(--primary); }
 .menu button:hover { background: var(--surface-2); }
 .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
 
+#btn-menu .ico { display: none; font-size: 1.2rem; line-height: 1; }
 @media (max-width: 640px) {
-  .topbar { flex-wrap: wrap; gap: 8px; }
-  .brand { flex: 1; }
-  .tabs { order: 3; flex-basis: 100%; }
+  /* En celular el logo queda centrado; los botones a la derecha y las pestañas debajo */
+  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px 0; padding: 10px 12px 0; }
+  .brand { grid-column: 2; grid-row: 1; justify-self: center; }
+  .actions { grid-column: 3; grid-row: 1; justify-self: end; }
+  .tabs { grid-column: 1 / -1; grid-row: 2; justify-content: safe center; padding-bottom: 6px; }
+  #btn-menu .lbl { display: none; }
+  #btn-menu .ico { display: inline; }
+  .actions button { padding: 6px 9px; }
+  .brand-icon { width: 30px; }
+  .brand-name { font-size: 20px; }
 }
+@media (max-width: 360px) { .brand-tag { display: none; } }
 
 /* Buttons & inputs */
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -117,14 +134,14 @@ label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4
 /* KPIs */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi .label { color: var(--muted); font-size: .85rem; }
-.kpi .value { font-size: 1.6rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.kpi .value { font: 700 1.75rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .kpi .sub { color: var(--muted); font-size: .8rem; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-bottom: 16px; }
 
 /* Bar chart */
 .bars { display: flex; align-items: flex-end; gap: 6px; height: 160px; padding-top: 8px; }
 .bars .bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; min-width: 0; }
-.bars .fill { width: 100%; max-width: 36px; background: var(--primary); border-radius: 4px 4px 0 0; min-height: 2px; }
+.bars .fill { width: 100%; max-width: 36px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
 .bars .x { font-size: .72rem; color: var(--muted); white-space: nowrap; }
 .bars .v { font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
@@ -155,7 +172,7 @@ select.status { width: auto; padding: 3px 6px; font-size: .85rem; }
 /* Kanban */
 .board { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
 .col { background: var(--surface-2); border-radius: var(--radius); padding: 10px; min-height: 200px; }
-.col.drop { outline: 2px dashed var(--primary); }
+.col.drop { outline: 2px dashed var(--accent); }
 .col h3 { font-size: .9rem; margin: 2px 4px 10px; display: flex; justify-content: space-between; color: var(--muted); }
 .task { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: grab; box-shadow: var(--shadow); }
 .task .t { font-weight: 600; margin-bottom: 6px; }
@@ -199,13 +216,14 @@ dialog form { padding: 20px; max-height: 85vh; overflow-y: auto; }
 /* Dashboard comercial */
 .lock { max-width: 420px; margin: 24px auto; text-align: center; }
 .lock label, .lock input { text-align: left; }
-.lock-icon { font-size: 2rem; }
+.lock-icon { width: 44px; margin: 0 auto 8px; }
+.lock-icon img { width: 100%; display: block; }
 .filtros { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 .frow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .flabel { font-size: .8rem; color: var(--muted); font-weight: 600; width: 64px; flex: 0 0 auto; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
 .chip { padding: 4px 10px; border-radius: 999px; font-size: .85rem; }
-.chip.on { background: var(--info-bg); color: var(--primary); border-color: var(--primary); font-weight: 600; }
+.chip.on { background: var(--accent-soft); color: var(--primary); border-color: var(--accent); font-weight: 600; }
 .chip:disabled { opacity: .35; cursor: default; }
 .lead { font-size: 1.05rem; margin: 0 0 16px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -219,7 +237,9 @@ table.mini th, table.mini td { padding: 8px 6px; }
 .bars .d.up { color: var(--ok); }
 .bars .d.down { color: var(--bad); }
 .pbar { position: relative; height: 12px; background: transparent; border-radius: 6px; min-width: 120px; }
-.pbar .pm { position: absolute; left: 0; top: 0; bottom: 0; background: var(--info-bg); border-radius: 6px; }
-.pbar .pf { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--primary); border-radius: 4px; }
+.pbar .pm { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); border-radius: 6px; }
+.pbar .pf { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--accent); border-radius: 4px; }
 .pbar .pf.ok { background: var(--ok); }
 @media (max-width: 640px) { .flabel { width: 100%; } }
+
+.card.promo { border-left: 4px solid var(--brand); }
