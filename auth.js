@@ -10,7 +10,15 @@
   'use strict';
   const $ = (s, el = document) => el.querySelector(s);
   const ARCHIVO = 'comercial.enc.json';
-  const REPO = { owner: 'michaelwillie-cloud', repo: 'potenta', branch: 'main' };
+  // El repositorio se deduce de la dirección de GitHub Pages (usuario.github.io/repositorio),
+  // así sigue funcionando si el repositorio se transfiere a otra cuenta u organización.
+  const REPO = (() => {
+    const h = location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
+    if (!h) return { owner: 'michaelwillie-cloud', repo: 'potenta', branch: 'main' };
+    const seg = location.pathname.split('/').filter(Boolean)[0];
+    const raiz = !seg || /\.(html?)$/i.test(seg);
+    return { owner: h[1], repo: raiz ? `${h[1]}.github.io` : seg, branch: 'main' };
+  })();
   const SKEY = 'potenta-sesion';
   const TKEY = 'potenta-gh-token';
   const ITER = 600000;
@@ -185,10 +193,14 @@
   // ---------- Pantalla de inicio de sesión ----------
   window.renderLogin = (root, alEntrar) => {
     root.innerHTML = `
-      <form class="card lock login" id="l-form" autocomplete="on">
-        <div class="lock-icon"><img src="assets/potenta-icono.svg" alt="Potenta"></div>
+      <div class="login-wrap">
+      <div class="login-brand">
+        <img src="assets/potenta-icono.svg" alt="" width="56" height="61">
+        <div><div class="login-name">POTENTA</div><div class="login-sub">Panel de gestión</div></div>
+      </div>
+      <form class="card login" id="l-form" autocomplete="on">
         <h2>Iniciar sesión</h2>
-        <p class="muted">Ingresa con tu usuario y contraseña de Potenta.</p>
+        <p class="muted">Ingresa con tu usuario y contraseña para acceder al panel.</p>
         <label for="l-user">Usuario</label>
         <input id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         <label for="l-pass" style="margin-top:10px">Contraseña</label>
@@ -197,7 +209,8 @@
         <p class="form-error" id="l-err" hidden></p>
         <button class="primary" type="submit" id="l-btn" style="width:100%;margin-top:12px">Entrar</button>
         <p class="muted" style="font-size:.8rem;margin:12px 0 0">¿Olvidaste tu contraseña? Pídele al administrador que la restablezca.</p>
-      </form>`;
+      </form>
+      </div>`;
     $('#l-user', root).focus();
     $('#l-form', root).onsubmit = async (e) => {
       e.preventDefault();
