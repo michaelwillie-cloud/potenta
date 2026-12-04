@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Potenta · Gestión</title>
+  <meta name="description" content="Gestión interna de Potenta: pedidos, inventario y tareas.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232f5bea'/><text x='16' y='22' font-size='18' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'>P</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">P</span><span>Potenta</span></div>
+    <nav class="tabs" id="tabs">
+      <a href="#resumen" data-view="resumen">Resumen</a>
+      <a href="#pedidos" data-view="pedidos">Pedidos</a>
+      <a href="#inventario" data-view="inventario">Inventario</a>
+      <a href="#tareas" data-view="tareas">Tareas</a>
+    </nav>
+    <div class="actions">
+      <button class="ghost" id="btn-theme" title="Cambiar tema" aria-label="Cambiar tema">☾</button>
+      <button class="ghost" id="btn-menu" aria-haspopup="true" aria-label="Datos">Datos ▾</button>
+      <div class="menu" id="menu" hidden>
+        <button data-act="export">Exportar respaldo (.json)</button>
+        <button data-act="import">Importar respaldo…</button>
+        <button data-act="csv">Exportar vista actual (.csv)</button>
+        <hr>
+        <button data-act="demo">Cargar datos de ejemplo</button>
+        <button data-act="reset" class="danger">Borrar todos los datos</button>
+      </div>
+      <input type="file" id="file-import" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <main id="app" class="container"></main>
+
+  <dialog id="dlg">
+    <form method="dialog" id="dlg-form">
+      <h2 id="dlg-title"></h2>
+      <div id="dlg-body"></div>
+      <p class="form-error" id="dlg-error" hidden></p>
+      <div class="dlg-actions">
+        <button type="button" class="ghost" id="dlg-cancel">Cancelar</button>
+        <button type="submit" class="primary" id="dlg-ok">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="foot container">Los datos se guardan en este navegador. Usa <b>Datos → Exportar respaldo</b> para copiarlos o pasarlos a otro equipo.</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
