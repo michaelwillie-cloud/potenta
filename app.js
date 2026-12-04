@@ -182,7 +182,7 @@
   }
 
   // ---------- Vistas ----------
-  const views = { resumen: renderResumen, pedidos: renderPedidos, inventario: renderInventario, tareas: renderTareas, comercial: () => window.renderComercial($('#app')) };
+  const views = { resumen: renderResumen, pedidos: renderPedidos, inventario: renderInventario, tareas: renderTareas, comercial: () => window.renderComercial($('#app')), importar: () => window.renderImportar($('#app')) };
   function currentView() { const v = location.hash.slice(1); return views[v] ? v : 'resumen'; }
 
   function render() {
@@ -192,7 +192,7 @@
     const act = $('#tabs a.active'), tabBar = $('#tabs');
     if (act && tabBar.scrollWidth > tabBar.clientWidth) tabBar.scrollLeft = act.offsetLeft - (tabBar.clientWidth - act.offsetWidth) / 2;
     currentCsv = null;
-    if (v === 'comercial') { views.comercial(); return; }
+    if (v === 'comercial' || v === 'importar') { views[v](); return; }
     if (!db) { renderWelcome(); return; }
     views[v]();
   }
@@ -633,6 +633,8 @@
       toast('Respaldo descargado');
     } else if (act === 'import') {
       $('#file-import').click();
+    } else if (act === 'excel-comercial') {
+      location.hash = '#importar';
     } else if (act === 'csv') {
       if (!currentCsv) return toast('Abre Pedidos, Inventario o Tareas para exportar su tabla.');
       downloadFile(`potenta-${currentCsv.name}-${today()}.csv`, toCsv(currentCsv.rows), 'text/csv;charset=utf-8');

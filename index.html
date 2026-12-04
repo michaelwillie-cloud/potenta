@@ -30,8 +30,10 @@
       <button class="ghost" id="btn-menu" aria-haspopup="true" aria-label="Datos"><span class="lbl">Datos ▾</span><span class="ico" aria-hidden="true">⋯</span></button>
       <div class="menu" id="menu" hidden>
         <button data-act="export">Exportar respaldo (.json)</button>
-        <button data-act="import">Importar respaldo…</button>
+        <button data-act="import">Importar respaldo (.json)…</button>
         <button data-act="csv">Exportar vista actual (.csv)</button>
+        <hr>
+        <button data-act="excel-comercial">Actualizar comercial desde Excel…</button>
         <hr>
         <button data-act="demo">Cargar datos de ejemplo</button>
         <button data-act="reset" class="danger">Borrar todos los datos</button>
@@ -59,6 +61,7 @@
   <footer class="foot container">Los datos se guardan en este navegador. Usa <b>Datos → Exportar respaldo</b> para copiarlos o pasarlos a otro equipo.</footer>
 
   <script src="comercial.js"></script>
+  <script src="importar.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

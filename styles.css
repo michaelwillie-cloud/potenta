@@ -243,3 +243,16 @@ table.mini th, table.mini td { padding: 8px 6px; }
 @media (max-width: 640px) { .flabel { width: 100%; } }
 
 .card.promo { border-left: 4px solid var(--brand); }
+
+/* Importador de Excel */
+.imp-sec { margin-bottom: 16px; }
+.drop { display: block; border: 2px dashed var(--border); border-radius: 12px; padding: 22px 16px; text-align: center; cursor: pointer; color: var(--text); }
+.drop:hover, .drop.on { border-color: var(--accent); background: var(--accent-soft); }
+.drop b { color: var(--primary); }
+.ok-msg { color: var(--ok); margin: 12px 0 0; font-weight: 600; }
+.metas-tbl td { padding: 6px; }
+.metas-tbl input, .metas-tbl select { padding: 6px 8px; }
+.metas-tbl td:first-child { min-width: 200px; }
+.small-btn { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .85rem; text-decoration: none; color: var(--primary); background: var(--surface); margin-left: 6px; }
+.small-btn:hover { background: var(--accent-soft); }
+button:disabled { opacity: .5; cursor: not-allowed; }

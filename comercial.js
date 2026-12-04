@@ -130,7 +130,7 @@
 
     root.innerHTML = `
       <div class="page-head"><h1>Dashboard comercial</h1>
-        <span class="muted" style="font-size:.85rem">Datos SAP hasta el ${esc(new Date(data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '') + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))} <button class="small ghost" id="c-salir" title="Bloquear de nuevo">🔒 Bloquear</button></span>
+        <span class="muted" style="font-size:.85rem">Datos SAP hasta el ${esc(new Date(data.facturas.reduce((m, r) => (r.fecha > m ? r.fecha : m), '') + 'T12:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }))} <a class="small-btn" href="#importar" title="Subir un Excel nuevo de SAP">⬆ Actualizar desde Excel</a> <button class="small ghost" id="c-salir" title="Bloquear de nuevo">🔒 Bloquear</button></span>
       </div>
 
       <div class="card filtros">
@@ -279,5 +279,35 @@
     try { guardada = sessionStorage.getItem(SKEY); } catch {}
     if (guardada) { root.innerHTML = '<div class="page-head"><h1>Dashboard comercial</h1></div><p class="muted">Abriendo…</p>'; abrir(root, guardada); }
     else renderLogin(root);
+  };
+
+  // ---------- Cifrado (lo usa el importador de Excel) ----------
+  const toB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+  async function cifrar(clave, datos) {
+    const columnar = (rows, cols) => ({ cols, rows: rows.map((r) => cols.map((c) => r[c] ?? null)) });
+    const payload = {
+      generado: new Date().toISOString(),
+      facturas: columnar(datos.facturas, ['fecha', 'anio', 'mes', 'factura', 'cliente', 'cartera', 'tipo', 'asesor', 'region', 'empresa', 'valor']),
+      cotizaciones: columnar(datos.cotizaciones, ['cotizacion', 'fecha', 'anio', 'mes', 'cliente', 'asesor', 'region', 'empresa', 'valor', 'resultado', 'cierre', 'dias']),
+      metas: columnar(datos.metas, ['asesor', 'region', 'tipo', 'empresa', 'meta']),
+      productos: columnar(datos.productos, ['anio', 'mes', 'factura', 'cartera', 'asesor', 'region', 'empresa', 'marca', 'cantidad', 'valor']),
+      procesos: columnar(datos.procesos, ['asesor', 'proceso', 'rol', 'region']),
+    };
+    const gz = new Blob([JSON.stringify(payload)]).stream().pipeThrough(new CompressionStream('gzip'));
+    const plano = new Uint8Array(await new Response(gz).arrayBuffer());
+    const iter = 600000;
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const enc = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plano));
+    return JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iter, salt: toB64(salt), iv: toB64(iv), data: toB64(enc) });
+  }
+
+  window.PotentaComercial = {
+    descifrar,
+    cifrar,
+    // Muestra de inmediato los datos recién importados en este navegador
+    usar(nuevos, clave) { data = nuevos; f.anio = null; f.meses = []; try { sessionStorage.setItem(SKEY, clave); } catch {} },
   };
 })();

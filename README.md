@@ -19,7 +19,21 @@ Settings → Pages → Source: *Deploy from a branch* → `main` / `(root)`.
 `comercial.enc.json` contiene los datos de SAP cifrados con AES-256-GCM (clave derivada con PBKDF2-SHA256, 600.000 iteraciones).
 Se descifran solo en el navegador de quien escribe la contraseña. **Nunca subas los JSON sin cifrar a este repositorio.**
 
-Para actualizarlos, con los JSON (`facturas`, `cotizaciones`, `metas`, `productos`, `procesos`) en una carpeta fuera del repositorio:
+### Actualizar desde Excel (recomendado)
+
+En la app: **Datos → Actualizar comercial desde Excel…** (o el botón "Actualizar desde Excel" del dashboard).
+
+1. Escribe la contraseña del dashboard comercial.
+2. Sube `DATOS_SAP.xlsx` (Hoja11: facturas, Hoja2: productos) e `Indicadores.xlsx` (Hoja2: cotizaciones). Las hojas y columnas se detectan solas y se pueden corregir.
+3. Ajusta las metas mensuales si cambiaron.
+4. Pega un token de GitHub *fine-grained* con permiso **Contents: Read and write** solo sobre este repositorio y pulsa **Publicar en GitHub**.
+
+Los Excel se leen y se cifran en el navegador; a GitHub solo llega `comercial.enc.json` cifrado.
+El lector de Excel es [SheetJS](https://sheetjs.com) (`vendor/xlsx.full.min.js`, licencia Apache 2.0).
+
+### Desde la línea de comandos
+
+Con los JSON (`facturas`, `cotizaciones`, `metas`, `productos`, `procesos`) en una carpeta fuera del repositorio:
 
 ```bash
 POTENTA_CLAVE='la-contraseña' node herramientas/cifrar-datos.mjs /ruta/a/carpeta comercial.enc.json
