@@ -63,6 +63,16 @@
     const porEmpresa = grupo('empresa', ['ST', 'IP'].filter((e) => f.empresa === 'Ambas' || f.empresa === e));
     const porRegion = grupo('region', ['Costa', 'Sierra', 'Sin asignar'].filter((g) => f.region === 'Todas' || f.region === g));
 
+    // Por cartera: tipo (Global / Foránea / Otras, con su meta) y detalle de cada cartera
+    const porTipo = grupo('tipo', ['Global', 'Foránea', 'Otras']).filter((r) => r.fa || r.me);
+    const cam = new Map();
+    periodo.forEach((r) => {
+      if (!cam.has(r.cartera)) cam.set(r.cartera, { c: r.cartera, tipo: r.tipo, fa: 0, n: 0, cli: new Set() });
+      const o = cam.get(r.cartera); o.fa += r.valor; o.n++; o.cli.add(r.cliente);
+    });
+    const carteras = [...cam.values()].sort((a, b) => b.fa - a.fa);
+    const maxCa = Math.max(1, ...carteras.map((c) => c.fa));
+
     // Por asesor
     const am = new Map();
     const get = (a, reg) => { if (!am.has(a)) am.set(a, { asesor: a, region: reg, fa: 0, me: 0, n: 0 }); return am.get(a); };
@@ -146,6 +156,16 @@
       </div>
 
       <div class="grid-2">${grupoCard('Por empresa', porEmpresa)}${grupoCard('Por región', porRegion)}</div>
+
+      <div class="card" style="margin-bottom:16px">
+        <h2>Ventas por cartera</h2>
+        <p class="muted" style="margin-top:0;font-size:.85rem">Global: C1, C2 y C3 · Foránea: C5, C7 y C8 · Otras: el resto. La meta por tipo es la que se carga en las metas mensuales.</p>
+        <div class="kpis" style="margin-bottom:12px">${porTipo.map((t) => { const [, c] = estado(t.p); return `<div class="kpi tile"><div class="label">Cartera ${esc(t.g)}</div><div class="value" style="font-size:1.25rem">${money(t.fa)}</div><div class="sub">${t.me ? `<span class="badge ${c}">${pct(t.p)}</span> de ${money(t.me)}` : `${pct(facturado ? (t.fa / facturado) * 100 : null)} del total · sin meta`}</div></div>`; }).join('')}</div>
+        <div class="table-wrap flat"><table>
+          <thead><tr><th class="nosort">Cartera</th><th class="nosort">Tipo</th><th class="nosort" style="min-width:140px"></th><th class="nosort num">Facturado</th><th class="nosort num">Part.</th><th class="nosort num">Facturas</th><th class="nosort num">Clientes</th></tr></thead>
+          <tbody>${carteras.map((c) => `<tr><td><b>${esc(c.c)}</b></td><td class="muted">${esc(c.tipo)}</td><td><div class="pbar"><span class="pf" style="width:${(c.fa / maxCa) * 100}%"></span></div></td><td class="num">${money(c.fa)}</td><td class="num muted">${pct(facturado ? (c.fa / facturado) * 100 : null)}</td><td class="num">${int(c.n)}</td><td class="num">${int(c.cli.size)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Sin facturas con estos filtros.</td></tr>'}</tbody>
+        </table></div>
+      </div>
 
       <div class="card" style="margin-bottom:16px">
         <h2>Facturado por mes</h2>
