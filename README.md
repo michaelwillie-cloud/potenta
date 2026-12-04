@@ -30,10 +30,18 @@ sus roles van dentro de la parte cifrada; afuera solo hay un identificador (hash
 
 ### Tareas compartidas
 
-Las tareas viajan cifradas dentro de `comercial.enc.json`. Solo el administrador las crea, edita, mueve o elimina
-(cada cambio se publica con su token). Cada asesor recibe solo las suyas. Cuando alguien entra y tiene tareas
-asignadas que no ha visto, aparece un aviso en Resumen y un contador rojo en la pestaña Tareas. La app revisa si
-hay novedades al volver a la pestaña y cada 40 segundos, leyendo el archivo directo de la API de GitHub
+- **Administrador**: ve, crea, edita, mueve y elimina todas las tareas.
+- **Asesor**: ve, crea, edita y mueve solo las suyas (no elimina ni asigna a otros).
+- **Lector**: ve todas, sin editar.
+
+Las tareas se guardan en un repositorio aparte, `<repositorio>-tareas` (privado), con un archivo cifrado por
+asesor (con la llave de su porción) y uno general (con la llave general). Ese repositorio usa su propio token
+*fine-grained* (solo **Contents: Read and write** sobre él), que el administrador pega en **Menú → Usuarios →
+Tareas: edición para todos**; viaja cifrado a cada usuario. Con ese token solo se pueden alterar tareas: no la app
+ni los datos comerciales. Si dos personas guardan a la vez, la app vuelve a leer y combina los cambios.
+
+Cuando alguien tiene tareas asignadas que no ha visto, aparece un aviso en Resumen y un contador rojo en la pestaña
+Tareas. La app revisa novedades al volver a la pestaña y cada 40 segundos, leyendo directo de la API de GitHub
 (si GitHub limita las consultas, usa la copia de GitHub Pages, que puede tardar unos minutos más).
 
 Los cambios (usuarios o datos) se publican en GitHub con un token *fine-grained* del administrador con permiso

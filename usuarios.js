@@ -47,6 +47,15 @@
         <button class="primary" type="submit" style="margin-top:12px">Agregar y publicar</button>
       </form>
 
+      <div class="card" style="margin-bottom:16px" id="u-tareas">
+        <h2>Tareas: edición para todos ${A.tareasActivas() ? '<span class="badge ok">Activada</span>' : '<span class="badge warn">Sin activar</span>'}</h2>
+        <p class="muted" style="margin-top:0">${A.tareasActivas()
+          ? `Las tareas se guardan cifradas en <b>${esc(A.repoTareas.owner)}/${esc(A.repoTareas.repo)}</b>. Los asesores crean y editan las suyas; los lectores solo las ven. Si cambias el token, pega el nuevo aquí.`
+          : `Para que los asesores puedan editar sus tareas: 1) en GitHub crea el repositorio <b>${esc(A.repoTareas.repo)}</b> en <b>${esc(A.repoTareas.owner)}</b> (privado, marca "Add a README file"); 2) crea un token <i>fine-grained</i> con acceso <b>solo</b> a ese repositorio y permiso <b>Contents: Read and write</b>; 3) pégalo aquí. Ese token solo sirve para las tareas: no puede tocar la app ni los datos comerciales.`}</p>
+        <div class="toolbar" style="margin:0"><input type="password" id="u-ttoken" placeholder="github_pat_… (token del repositorio de tareas)" autocomplete="off" style="flex:1">
+          <button class="primary" id="u-tact">${A.tareasActivas() ? 'Cambiar token' : 'Activar'}</button></div>
+      </div>
+
       <div class="card">
         <h2>Token de GitHub</h2>
         <p class="muted" style="margin-top:0">Los cambios de usuarios se publican en GitHub. Usa el mismo token del importador de Excel; se guarda solo en este navegador.</p>
@@ -68,6 +77,14 @@
       return '';
     };
 
+    $('#u-tact', root).onclick = async (e) => {
+      const tt = $('#u-ttoken', root).value.trim(), btn = e.currentTarget;
+      if (!tt) return aviso('Pega el token del repositorio de tareas.');
+      if (!token()) return aviso('Pega también abajo el token de GitHub del repositorio principal.');
+      btn.disabled = true; btn.textContent = 'Comprobando…';
+      try { await A.configurarTareas(tt, token()); msg = '✔ Edición de tareas activada: los asesores ya pueden crear y editar las suyas.'; render(root); }
+      catch (ex) { aviso(`No se pudo activar: ${ex.message}`); btn.disabled = false; btn.textContent = A.tareasActivas() ? 'Cambiar token' : 'Activar'; }
+    };
     $('#u-alta', root).onsubmit = (e) => {
       e.preventDefault();
       const u = $('#u-nombre', root).value.trim(), c1 = $('#u-clave', root).value, c2 = $('#u-clave2', root).value, rol = $('#u-rol', root).value;

@@ -583,7 +583,8 @@
     });
   }
 
-  // ----- Tareas (compartidas: se publican cifradas en GitHub; solo el administrador las modifica) -----
+  // ----- Tareas (compartidas y cifradas en GitHub) -----
+  // Administrador: ve y edita todas. Asesor: ve, crea y edita las suyas. Lector: ve todas, sin editar.
   const PA = () => window.PotentaAuth;
   const yo = () => PA().sesion()?.usuario || '';
   const mismo = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -608,19 +609,21 @@
   }
 
   let publicandoTareas = false;
-  async function guardarTareas(lista, mensaje, ok) {
-    if (!PA().esAdmin()) { toast('Solo el administrador puede modificar tareas.'); return false; }
-    if (!PA().token()) { toast('Falta el token de GitHub: pégalo en Menú → Usuarios.'); return false; }
+  // cambiar(lista) → lista nueva. Si alguien guardó al mismo tiempo, se reaplica sobre lo más reciente.
+  async function guardarTareas(cambiar, mensaje, ok) {
+    if (!puedeCrearTareas()) { toast('Tu usuario solo puede ver las tareas.'); return false; }
+    if (!PA().tareasActivas() && !PA().token()) { toast('Falta el token de GitHub: pégalo en Menú → Usuarios.'); return false; }
     publicandoTareas = true; render();
-    try { await PA().publicar({ tareas: lista }, mensaje, PA().token()); toast(ok); return true; }
+    try { await PA().guardarTareas(cambiar, mensaje, PA().token()); toast(ok); return true; }
     catch (e) { toast(`No se pudo guardar: ${e.message}`); return false; }
     finally { publicandoTareas = false; render(); }
   }
+  const puedeCrearTareas = () => PA().esAdmin() || (PA().esAsesor() && PA().tareasActivas());
 
   function renderTareas() {
     const f = filters.tareas;
     const q = norm(f.q);
-    const A = PA(), admin = A.esAdmin(), asesor = A.esAsesor(), puede = admin && !publicandoTareas;
+    const A = PA(), admin = A.esAdmin(), asesor = A.esAsesor(), puede = puedeCrearTareas() && !publicandoTareas;
     const todas = A.tareas();
     const people = personas();
     const rows = todas.filter((t) =>
@@ -636,7 +639,7 @@
 
     $('#app').innerHTML = `
       <div class="page-head"><h1>${asesor ? 'Mis tareas' : 'Tareas'}</h1>
-        ${admin ? `<span>${publicandoTareas ? '<span class="muted">Publicando…</span> ' : ''}<button class="primary" id="new-task" ${puede ? '' : 'disabled'}>+ Nueva tarea</button></span>` : ''}</div>
+        ${puedeCrearTareas() ? `<span>${publicandoTareas ? '<span class="muted">Guardando…</span> ' : ''}<button class="primary" id="new-task" ${puede ? '' : 'disabled'}>+ Nueva tarea</button></span>` : ''}</div>
       ${locales.length ? `<div class="card alerta"><div><h2>Tareas guardadas solo en este navegador</h2><p class="muted" style="margin:0">Hay ${locales.length} tarea${locales.length > 1 ? 's' : ''} de antes de que las tareas fueran compartidas. Publícalas para que el equipo las vea.</p></div>
         <span class="toolbar" style="margin:0"><button class="primary" id="t-migrar" ${puede ? '' : 'disabled'}>Publicarlas</button><button id="t-descartar" ${puede ? '' : 'disabled'}>Descartar</button></span></div>` : ''}
       <div class="toolbar">
@@ -644,35 +647,38 @@
         ${asesor ? '' : `<select data-filter="resp"><option value="">Todos los responsables</option>${people.map((r) => `<option ${f.resp === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}
         <select data-filter="prio"><option value="">Todas las prioridades</option>${Object.entries(PRIORITIES).map(([k, v]) => `<option value="${k}" ${f.prio === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
       </div>
-      <p class="muted" style="margin-top:0">${admin ? 'Arrastra las tarjetas entre columnas para cambiar su estado. Cada cambio se publica para el equipo; la persona asignada verá un aviso al entrar.'
-        : asesor ? 'Estas son las tareas asignadas a ti. Si necesitas cambiar algo, avísale al administrador.' : 'Solo el administrador puede crear o modificar tareas.'}</p>
+      <p class="muted" style="margin-top:0">${admin ? 'Arrastra las tarjetas entre columnas para cambiar su estado. Cada cambio se guarda para el equipo; la persona asignada verá un aviso en menos de un minuto.'
+        : asesor ? (A.tareasActivas() ? 'Tus tareas: puedes crearlas, editarlas y moverlas entre columnas. Los cambios los ve el administrador.' : 'Estas son las tareas asignadas a ti. El administrador aún no activó la edición para todos.')
+        : 'Puedes ver todas las tareas. Solo los administradores y cada asesor (con las suyas) pueden modificarlas.'}</p>
       <div class="board">${Object.entries(TASK_STATES).map(([k, label]) => {
         const list = rows.filter((t) => t.estado === k);
-        return `<section class="col" data-state="${k}"><h3><span>${label}</span><span>${list.length}</span></h3>${list.map((t) => taskCard(t, puede, nuevas.has(t.id))).join('') || ''}</section>`;
+        return `<section class="col" data-state="${k}"><h3><span>${label}</span><span>${list.length}</span></h3>${list.map((t) => taskCard(t, puede && A.puedeEditarTarea(t), nuevas.has(t.id), admin)).join('') || ''}</section>`;
       }).join('')}</div>`;
 
     bindFilters('tareas');
     marcarVistas([...nuevas]); // ya las vio: el aviso desaparece la próxima vez
     if (nuevas.size) actualizarAviso();
-    if (!admin) return;
+    if (!puedeCrearTareas()) return;
     $('#new-task').onclick = () => taskForm();
     const mig = $('#t-migrar');
     if (mig) {
       mig.onclick = async () => {
-        const lista = [...todas, ...locales.map((t) => ({ ...t, id: t.id || uid(), creado: t.creado || new Date().toISOString(), creadoPor: t.creadoPor || yo() }))];
-        if (await guardarTareas(lista, `Publica ${locales.length} tareas`, 'Tareas publicadas para el equipo')) { db.tasks = []; save(); render(); }
+        const extra = locales.map((t) => ({ ...t, id: t.id || uid(), creado: t.creado || new Date().toISOString(), creadoPor: t.creadoPor || yo() }));
+        if (await guardarTareas((l) => [...l, ...extra], `Publica ${locales.length} tareas`, 'Tareas publicadas para el equipo')) { db.tasks = []; save(); render(); }
       };
       $('#t-descartar').onclick = () => confirmDialog('Descartar tareas locales', `Se borrarán ${locales.length} tareas guardadas solo en este navegador.`, () => { db.tasks = []; }, 'Descartar');
     }
     if (!puede) return;
     $$('.task').forEach((el) => {
       const t = todas.find((x) => x.id === el.dataset.id);
+      if (!A.puedeEditarTarea(t)) return;
       el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; });
       $('[data-act="edit"]', el).onclick = () => taskForm(t);
-      $('[data-act="del"]', el).onclick = () => confirmDialog('Eliminar tarea', `¿Eliminar "${t.titulo}"? Esta acción no se puede deshacer.`, () => {
-        guardarTareas(todas.filter((x) => x.id !== t.id), `Elimina tarea: ${t.titulo}`, 'Tarea eliminada');
+      const del = $('[data-act="del"]', el);
+      if (del) del.onclick = () => confirmDialog('Eliminar tarea', `¿Eliminar "${t.titulo}"? Esta acción no se puede deshacer.`, () => {
+        guardarTareas((l) => l.filter((x) => x.id !== t.id), `Elimina tarea: ${t.titulo}`, 'Tarea eliminada');
       });
-      $('[data-act="move"]', el).onchange = (e) => mover(todas, t, e.target.value);
+      $('[data-act="move"]', el).onchange = (e) => mover(t, e.target.value);
     });
     $$('.col').forEach((col) => {
       col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('drop'); });
@@ -680,15 +686,15 @@
       col.addEventListener('drop', (e) => {
         e.preventDefault(); col.classList.remove('drop');
         const t = todas.find((x) => x.id === e.dataTransfer.getData('text/plain'));
-        if (t && t.estado !== col.dataset.state) mover(todas, t, col.dataset.state);
+        if (t && t.estado !== col.dataset.state && A.puedeEditarTarea(t)) mover(t, col.dataset.state);
       });
     });
   }
-  function mover(todas, t, estado) {
-    guardarTareas(todas.map((x) => (x.id === t.id ? { ...x, estado } : x)), `Tarea "${t.titulo}" → ${TASK_STATES[estado]}`, `Movida a ${TASK_STATES[estado]}`);
+  function mover(t, estado) {
+    guardarTareas((l) => l.map((x) => (x.id === t.id ? { ...x, estado } : x)), `Tarea "${t.titulo}" → ${TASK_STATES[estado]}`, `Movida a ${TASK_STATES[estado]}`);
   }
 
-  function taskCard(t, puede, nueva) {
+  function taskCard(t, puede, nueva, borrar) {
     const overdue = t.estado !== 'hecho' && t.vence && t.vence < today();
     const pr = PRIORITIES[t.prioridad] || PRIORITIES.media;
     return `<article class="task ${overdue ? 'overdue' : ''} ${nueva ? 'nueva' : ''} ${puede ? '' : 'solo-ver'}" ${puede ? 'draggable="true"' : ''} data-id="${esc(t.id)}">
@@ -701,7 +707,7 @@
       </div>
       ${puede ? `<div class="task-acts">
         <button class="small" data-act="edit" title="Editar esta tarea">✎ Editar</button>
-        <button class="small danger" data-act="del" title="Eliminar esta tarea">🗑 Eliminar</button>
+        ${borrar ? '<button class="small danger" data-act="del" title="Eliminar esta tarea">🗑 Eliminar</button>' : ''}
       </div>` : ''}
     </article>`;
   }
@@ -713,15 +719,17 @@
   }
 
   function taskForm(task) {
-    const t = task || { titulo: '', descripcion: '', responsable: '', estado: 'pendiente', prioridad: 'media', vence: '' };
-    const people = personas(t.responsable);
+    const asesor = PA().esAsesor();
+    const t = task || { titulo: '', descripcion: '', responsable: asesor ? yo() : '', estado: 'pendiente', prioridad: 'media', vence: '' };
+    // El asesor solo se asigna tareas a sí mismo
+    const opcResp = asesor ? { [yo()]: yo() } : { '': 'Sin asignar', ...Object.fromEntries(personas(t.responsable).map((p) => [p, p])) };
     openDialog({
       title: task ? 'Editar tarea' : 'Nueva tarea',
-      ok: 'Guardar y publicar',
+      ok: 'Guardar',
       body: `<div class="form-grid">
         ${field('titulo', 'Título', t.titulo, { required: true, full: true })}
         ${field('descripcion', 'Descripción', t.descripcion, { type: 'textarea', full: true })}
-        ${field('responsable', 'Responsable', t.responsable, { options: { '': 'Sin asignar', ...Object.fromEntries(people.map((p) => [p, p])) } })}
+        ${field('responsable', 'Responsable', t.responsable, { options: opcResp })}
         ${field('vence', 'Fecha límite', t.vence, { type: 'date' })}
         ${field('estado', 'Estado', t.estado, { options: TASK_STATES })}
         ${field('prioridad', 'Prioridad', t.prioridad, { options: Object.fromEntries(Object.entries(PRIORITIES).map(([k, v]) => [k, v.label])) })}
@@ -729,16 +737,21 @@
       onSubmit: (fd) => {
         const next = { titulo: fd.titulo.trim(), descripcion: fd.descripcion.trim(), responsable: fd.responsable.trim(), vence: fd.vence, estado: fd.estado, prioridad: fd.prioridad };
         if (!next.titulo) return 'El título es obligatorio.';
-        const todas = PA().tareas();
         const para = next.responsable ? ` para ${next.responsable}` : '';
         if (task) {
           // Si se reasigna a otra persona, cuenta como tarea nueva para ella (nuevo id → nuevo aviso)
           const reasignada = !mismo(task.responsable, next.responsable) && next.responsable;
-          const lista = todas.map((x) => (x.id === task.id ? { ...x, ...next, ...(reasignada ? { id: uid(), creadoPor: yo() } : {}) } : x));
-          guardarTareas(lista, `Edita tarea${para}: ${next.titulo}`, 'Tarea actualizada');
+          const nuevoId = reasignada ? uid() : task.id;
+          // Solo los campos que se cambiaron en el formulario: así no se pisa lo que otra persona
+          // haya cambiado mientras tanto (p. ej. el asesor movió la tarea a "En progreso")
+          const cambios = Object.fromEntries(Object.entries(next).filter(([k, v]) => String(task[k] ?? '') !== String(v ?? '')));
+          guardarTareas((l) => l.map((x) => (x.id === task.id ? { ...x, ...cambios, id: nuevoId, ...(reasignada ? { creadoPor: yo() } : {}) } : x)),
+            `Edita tarea${para}: ${next.titulo}`, 'Tarea actualizada');
         } else {
-          guardarTareas([...todas, { id: uid(), ...next, creado: new Date().toISOString(), creadoPor: yo() }], `Asigna tarea${para}: ${next.titulo}`,
-            next.responsable ? `Tarea asignada a ${next.responsable}` : 'Tarea creada');
+          const nueva = { id: uid(), ...next, creado: new Date().toISOString(), creadoPor: yo() };
+          if (mismo(next.responsable, yo())) marcarVistas([nueva.id]); // la creé yo: no es "nueva" para mí
+          guardarTareas((l) => [...l, nueva], `Asigna tarea${para}: ${next.titulo}`,
+            next.responsable && !mismo(next.responsable, yo()) ? `Tarea asignada a ${next.responsable}` : 'Tarea creada');
         }
       },
     });
